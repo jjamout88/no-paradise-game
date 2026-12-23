@@ -1145,12 +1145,12 @@
   const FX = { parts: [], coins: [], shake: 0, frame: 0, combo: 0, danger: false, prevPrice: 0, mutT: 0, critter: null, liqT: 0, stampT: 0, whale: 0, whaleCd: 0 };
   const FX_PAL = { Y: '#f7e26b', y: '#ffcd75', w: '#f4f4f4', r: '#e43b44', p: '#ff8fa3', B: '#41a6f6', b: '#3b5dc9', c: '#73eff7', g: '#38b764', G: '#7a8aa8', d: '#4a5578', o: '#ef7d57', P: '#c77dff' };
   const fxPick = (a) => a[Math.floor(Math.random() * a.length)];
-  const LONG_SAY = ['풀매수 드가자!!', '만스닥은 의심하는 자를 데리고 가지 않는다', '여기서 롱 때린다 ㄱㄱ', '인생 한방 몰빵이다'];
-  const SHORT_SAY = ['숏 갈긴다!!', '꼬라박아라 제발 줴줴이 만들지 말고', '풀숏 때렸다.. 가보자고'];
+  const LONG_SAY = ['풀매수 드가자!!', '여기서 롱 때린다 ㄱㄱ', '인생 한방 몰빵이다'];
+  const SHORT_SAY = ['숏 갈긴다!!', '풀숏 때렸다.. 가보자고'];
   const WIN_SAY = ['익절!', '본청 완료 ㅋㅋ', '해선 개쉽네~', '짧게 먹고 뺀다 ㅅㄱ'];
-  const LOSE_SAY = ['줴줴이야~~ 손절', '나가자마자 반대로 꼬라박네 줴줴이', '들어가자마자 쳐물렷네..', '버텼으면 수익인데.. 줴줴이야'];
-  const MC_SAY = ['마진콜?? 줴줴이야??', '반대매매 뜨기 직전이다 ㄷㄷ', '계좌에 조금만 더 있었어도..'];
-  const LIQ_SAY = ['줴줴이야~~~~~~~ 깡통', '깡통 찼다... 이제 퇴학합니다', '꿈꾸던 어른이 되었나요', '다들 잘 계세요 퇴학합니다'];
+  const LOSE_SAY = ['들어가자마자 쳐물렷네..', '한강 수온 몇도냐', '한강 뷰 예약 완료'];
+  const MC_SAY = ['반대매매 뜨기 직전이다 ㄷㄷ', '계좌에 조금만 더 있었어도..'];
+  const LIQ_SAY = ['깡통 찼다... 이제 퇴학합니다', '꿈꾸던 어른이 되었나요', '다들 잘 계세요 퇴학합니다', '한강 갈 때가 됐다', '한강 입수각'];
   const MUTTER = ['존버는 승리한다?', '방향만 맞으면 된다', '이번엔 반대로 가지 마라', '안되는 날은 쉬는게 진리다', '잃을수록 레버리지 키우면 망한다', '이번판만 따고 끊는다'];
   // 실제 캐쉬로 거래: 잔고 = 내 캐쉬, 끝나면 1:1 반영
   const FUT_PV_RATE = 0.004;    // 1포인트당 손익 = 베팅액 × 0.004 × 레버리지 (시뮬레이션으로 정한 값)
@@ -2088,7 +2088,7 @@
       } else {
         const res = await GameAPI.createPost(title, body);
         if (res && res.player) { me = res.player; updateHud(); }
-        showToast('글을 등록했어. -₩100');
+        showToast('글을 등록했어. -₩10');
       }
       SFX.ok();
       await loadBoard();
