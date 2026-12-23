@@ -224,6 +224,54 @@
     });
   });
 
+  // 색 다시 뽑기: 모자 뽑기처럼 슬롯머신으로 색이 촤라락 지나가다 점점 느려지며 결과 색에 멈춤 (진동 없음)
+  function spinColorReel(resultKey) {
+    return new Promise((resolve) => {
+      const cv = $('shop-preview');
+      const cx = cv.getContext('2d');
+      cx.imageSmoothingEnabled = false;
+      const MA = window.MonkeyAvatar;
+      const keys = MA.PALETTE_KEYS;
+      const hatId = window.SlimeHats ? SlimeHats.resolveHat(me || { id: 'me' }) : null;
+      const reel = [];
+      for (let i = 0; i < 30; i++) reel.push(keys[Math.floor(Math.random() * keys.length)]);
+      reel.push(resultKey);
+      const SLOT = cv.height;
+      const reelCv = document.createElement('canvas');
+      reelCv.width = cv.width; reelCv.height = cv.height;
+      const target = (reel.length - 1) * SLOT;
+      const dur = 3600;
+      const t0 = performance.now();
+      let lastTick = -1;
+      const step = (now) => {
+        const t = Math.min(1, (now - t0) / dur);
+        const ease = 1 - Math.pow(1 - t, 4);
+        const pos = target * ease;
+        cx.clearRect(0, 0, cv.width, cv.height);
+        const base = Math.floor(pos / SLOT);
+        const off = pos - base * SLOT;
+        for (let k = -1; k <= 1; k++) {
+          const idx = base + k;
+          if (idx < 0 || idx >= reel.length) continue;
+          PixelArt.drawAvatarPreview(reelCv, MA.palette(reel[idx]), hatId);
+          cx.drawImage(reelCv, 0, Math.round(k * SLOT - off));
+        }
+        cx.fillStyle = '#f7d560';
+        cx.fillRect(0, Math.round(cv.height / 2) - 4, 8, 8); cx.fillRect(cv.width - 8, Math.round(cv.height / 2) - 4, 8, 8);
+        const tick = Math.floor(pos / SLOT);
+        if (tick !== lastTick) {
+          lastTick = tick;
+          const k2 = reel[Math.min(tick, reel.length - 1)];
+          $('shop-color-name').textContent = SHOP_COLOR_NAMES[k2] || k2;
+          if (window.SFX && SFX.click && t < 0.95) SFX.click();
+        }
+        if (t < 1) requestAnimationFrame(step);
+        else resolve();
+      };
+      requestAnimationFrame(step);
+    });
+  }
+
   // ---- 상점: 슬라임 색 다시 뽑기 (₩50) ----
   const SHOP_COLOR_NAMES = { yellow: '노랑', mint: '민트', coral: '코랄', lavender: '라벤더', brown: '갈색', sky: '하늘' };
   function myAvatarColorKey() {
@@ -286,6 +334,7 @@
       if (GameAPI.trackLobbyPresence) GameAPI.trackLobbyPresence();
       updateHud();
       const name = SHOP_COLOR_NAMES[me.avatarColor] || me.avatarColor;
+      if (me.avatarColor) await spinColorReel(me.avatarColor);
       renderShop(res.localOnly
         ? '색이 ' + name + ' 색으로 바뀌었어. (온라인 상점 준비 전이라 이 기기에만 저장되고 캐쉬는 안 빠졌어)'
         : '색이 ' + name + ' 색으로 바뀌었어! -₩50', res.localOnly ? '' : 'ok');
