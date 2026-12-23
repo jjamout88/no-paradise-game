@@ -318,6 +318,7 @@ window.PixelArt = (function () {
       // 원숭이 아바타: 색은 목록 순서가 아니라 플레이어 id 기준으로 결정
       const pal = MA.palette(MA.resolveColorIndex(p));
       drawSprite(ctx, MA.OFFICE, pal, bx, by + bob - 2, 2, idx % 2 === 1);
+      if (window.SlimeHats) SlimeHats.drawOnSprite(ctx, SlimeHats.resolveHat(p), MA.OFFICE, bx, by + bob - 2, 2, idx % 2 === 1);
       const cxAvatar = bx + 16; // 16px 폭 * 2배 / 2
 
       // 닉네임 라벨
@@ -456,12 +457,14 @@ window.PixelArt = (function () {
     }
   }
 
-  function drawAvatarPreview(canvas, pal) {
+  function drawAvatarPreview(canvas, pal, hatId) {
     const ctx = canvas.getContext('2d');
     ctx.imageSmoothingEnabled = false;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     const MA = window.MonkeyAvatar;
-    drawSprite(ctx, MA.OFFICE, pal, Math.round((canvas.width - 64) / 2), Math.round((canvas.height - 72) / 2), 4, false);
+    const x = Math.round((canvas.width - 64) / 2), y = Math.round((canvas.height - 72) / 2) + 8;
+    drawSprite(ctx, MA.OFFICE, pal, x, y, 4, false);
+    if (hatId && window.SlimeHats) SlimeHats.drawOnSprite(ctx, hatId, MA.OFFICE, x, y, 4, false);
   }
 
   return {

@@ -149,6 +149,15 @@
               <button class="px-btn btn-primary full" type="button">쌓기 시작</button>
             </div>
 
+            <div class="game-card" data-open-game="jump">
+              <div class="gc-head">
+                <span class="gc-title">6. 슬라임 점프</span>
+                <span class="gc-tag tag-teal">혼자서 · 코인</span>
+              </div>
+              <p class="gc-desc">오른쪽으로 자동으로 달리는 슬라임을 탭해서 점프! 가시와 구덩이를 피하고 코인을 모아. 코인 1개 = ₩10, 기록은 달린 거리(M).</p>
+              <button class="px-btn btn-primary full" type="button">점프 시작</button>
+            </div>
+
           </div>
 
           <!-- 미니게임 1: 회사이름 초성퀴즈 -->
@@ -397,6 +406,30 @@
               </div>
             </div>
           </div>
+
+          <!-- 미니게임: 슬라임 점프 -->
+          <div id="game-jump" class="sub-game hide">
+            <div class="sub-head">
+              <button id="btn-jump-back" class="px-btn btn-sm btn-sub" type="button">◀ 목록</button>
+              <span class="sub-title">슬라임 점프</span>
+              <span id="jump-best-badge" class="sub-badge">최고 0 M</span>
+            </div>
+            <div id="jump-stage" class="sg-stage">
+              <canvas id="jump-canvas" width="360" height="480"></canvas>
+              <div id="jump-result" class="sg-result hide">
+                <div class="sg-res-title">게임 끝!</div>
+                <div class="res-big" id="jump-res-score">0 M</div>
+                <div class="sg-res-best" id="jump-res-best"></div>
+                <div class="sg-res-detail" id="jump-res-detail"></div>
+                <div class="res-cash hide" id="jump-res-cash"></div>
+                <div class="res-note">모은 코인 1개마다 ₩10을 받아. 최고 거리(M)는 랭킹에 올라가.</div>
+                <div class="row gap8 full mt8">
+                  <button id="btn-jump-retry" class="px-btn btn-warn flex1" type="button">한 판 더</button>
+                  <button class="px-btn btn-sub flex1 btn-back-hub" type="button">미니게임 목록</button>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
 
         <!-- [탭 3] 랭킹 -->
@@ -409,6 +442,7 @@
             <button class="seg-btn" type="button" data-rank="futures">선물투자</button>
             <button class="seg-btn" type="button" data-rank="stack">끝없이 쌓기</button>
             <button class="seg-btn" type="button" data-rank="vb">도트배구</button>
+            <button class="seg-btn" type="button" data-rank="jump">슬라임 점프</button>
           </div>
           <div id="ranking-list" class="panel rank-list"></div>
         </div>
@@ -500,7 +534,22 @@
           </div>
           <button id="btn-shop-reroll" class="px-btn btn-accent" type="button">₩50</button>
         </div>
-        <div id="shop-palette" class="shop-palette"></div>
+                <div id="shop-palette" class="shop-palette"></div>
+        <div class="shop-item mt8">
+          <div class="shop-item-text">
+            <div class="shop-item-name">🎩 슬라임 모자 뽑기</div>
+            <div class="small-muted">30종 중 랜덤 · 일반 60% 희귀 27% 영웅 10% 전설 3%</div>
+          </div>
+          <button id="btn-shop-hat" class="px-btn btn-warn" type="button">₩100</button>
+        </div>
+        <div id="hat-result" class="hat-result hide">
+          <div id="hat-result-rank" class="hat-rank">일반</div>
+          <canvas id="hat-result-canvas" width="128" height="96"></canvas>
+          <div id="hat-result-name" class="hat-name"></div>
+          <div id="hat-result-dup" class="small-muted"></div>
+        </div>
+        <div class="mini-title mt8">내 모자</div>
+        <div id="hat-owned" class="hat-owned"></div>
         <p id="shop-msg" class="shop-msg"></p>
         <button id="btn-shop-close" class="px-btn btn-sub full mt8" type="button">닫기</button>
       </div>
@@ -528,10 +577,12 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
   <script src="api.js"></script>
   <script src="monkey-avatar.js"></script>
+  <script src="slime-hats.js"></script>
   <script src="pixel-art.js"></script>
   <script src="volleyball-gfx.js"></script>
   <script src="volleyball-cpu.js"></script>
   <script src="stack-game.js"></script>
+  <script src="jump-game.js"></script>
   <script src="newstaff-game.js"></script>
   <script src="app.js"></script>
 </body>

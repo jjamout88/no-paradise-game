@@ -74,6 +74,9 @@ window.GameAPI = (function () {
       return this.req('/api/board/' + postId + '/comments', { method: 'POST', body: JSON.stringify({ body }) });
     }
     async getChat() { return this.req('/api/chat'); }
+    async drawHat() { return this.req('/api/shop/hat', { method: 'POST', body: '{}' }); }
+    async equipHat(hat) { return this.req('/api/shop/equip', { method: 'POST', body: JSON.stringify({ hat: hat || null }) }); }
+    async submitJump(coins, meters) { return this.req('/api/jump/submit', { method: 'POST', body: JSON.stringify({ coins, meters }) }); }
     async rerollAvatar(current) {
       return this.req('/api/shop/reroll', { method: 'POST', body: JSON.stringify({ current }) });
     }
@@ -266,6 +269,48 @@ window.GameAPI = (function () {
       return this.rpc('paradise_add_comment', { p_code: this.code, p_post_id: postId, p_body: body });
     }
     async getChat() { return this.rpc('paradise_get_chat'); }
+    localHats() {
+      try {
+        const obj = JSON.parse(localStorage.getItem('paradise_avatar_hats') || '{}') || {};
+        return this.me && obj[this.me.id] ? obj[this.me.id] : null;
+      } catch (_) { return null; }
+    }
+    saveLocalHats(hat, owned) {
+      try {
+        const obj = JSON.parse(localStorage.getItem('paradise_avatar_hats') || '{}') || {};
+        obj[this.me.id] = { hat: hat || null, owned: owned || [] };
+        localStorage.setItem('paradise_avatar_hats', JSON.stringify(obj));
+      } catch (_) {}
+    }
+    missingFn(e, name) { return new RegExp(name + '|schema cache|Could not find the function', 'i').test(String(e && e.message)); }
+    async drawHat() {
+      try {
+        return await this.rpc('paradise_draw_hat', { p_code: this.code });
+      } catch (e) {
+        if (!this.missingFn(e, 'paradise_draw_hat')) throw e;
+        // 온라인 DB에 모자 기능이 아직 없으면 뽑지 않고 알려줌 (캐쉬는 서버에서만 바꿀 수 있음)
+        throw new Error('온라인 모자 뽑기는 아직 준비 중이야.');
+      }
+    }
+    async equipHat(hat) {
+      try {
+        return await this.rpc('paradise_equip_hat', { p_code: this.code, p_hat: hat || null });
+      } catch (e) {
+        if (!this.missingFn(e, 'paradise_equip_hat')) throw e;
+        const st = this.localHats() || { owned: [] };
+        if (hat && !(st.owned || []).includes(hat)) throw new Error('아직 가지고 있지 않은 모자야.');
+        this.saveLocalHats(hat, st.owned || []);
+        return { player: { ...this.me, hat: hat || 'none' }, localOnly: true };
+      }
+    }
+    async submitJump(coins, meters) {
+      try {
+        return await this.rpc('paradise_submit_jump', { p_code: this.code, p_coins: Math.max(0, Math.floor(Number(coins) || 0)), p_meters: Math.max(0, Math.floor(Number(meters) || 0)) });
+      } catch (e) {
+        if (!this.missingFn(e, 'paradise_submit_jump')) throw e;
+        return { unavailable: true };
+      }
+    }
     // 온라인에서 서버에 저장된 색 (DB 함수가 아직 없으면 null)
     localAvatarColor() {
       try {
@@ -309,6 +354,7 @@ window.GameAPI = (function () {
         nickname: this.me.nickname,
         cash: this.me.cash,
         avatarColor: this.me.avatarColor || this.localAvatarColor() || null,
+        hat: this.me.hat,
         vbRoom: this.vbRoom,
       }).catch(() => {});
     }
@@ -333,7 +379,7 @@ window.GameAPI = (function () {
             arr.forEach((entry) => {
               if (entry.id && !seenP.has(entry.id)) {
                 seenP.add(entry.id);
-                players.push({ id: entry.id, nickname: entry.nickname, cash: entry.cash, avatarColor: entry.avatarColor || null });
+                players.push({ id: entry.id, nickname: entry.nickname, cash: entry.cash, avatarColor: entry.avatarColor || null, hat: entry.hat });
               }
               if (entry.vbRoom && entry.vbRoom.id) {
                 rooms.push(entry.vbRoom);
@@ -452,8 +498,8 @@ window.GameAPI = (function () {
         this.vbMatch = {
           roomId,
           matchId,
-          p1: { id: this.me.id, nickname: this.me.nickname, avatarColor: this.me.avatarColor || null },
-          p2: { id: guest.id, nickname: guest.nickname, avatarColor: guest.avatarColor || null },
+          p1: { id: this.me.id, nickname: this.me.nickname, avatarColor: this.me.avatarColor || null, hat: this.me.hat },
+          p2: { id: guest.id, nickname: guest.nickname, avatarColor: guest.avatarColor || null, hat: guest.hat },
           state,
           inp1: { left: false, right: false, jump: false, spike: false },
           inp2: { left: false, right: false, jump: false, spike: false },
@@ -587,7 +633,7 @@ window.GameAPI = (function () {
         if (status === 'SUBSCRIBED') {
           ch.track({ id: this.me.id, nickname: this.me.nickname, role: this.vbRole });
           if (this.vbRole === 'guest') {
-            ch.send({ type: 'broadcast', event: 'vb_join_req', payload: { player: { id: this.me.id, nickname: this.me.nickname, avatarColor: this.me.avatarColor || this.localAvatarColor() || null } } });
+            ch.send({ type: 'broadcast', event: 'vb_join_req', payload: { player: { id: this.me.id, nickname: this.me.nickname, avatarColor: this.me.avatarColor || this.localAvatarColor() || null, hat: this.me.hat } } });
           }
         }
       });

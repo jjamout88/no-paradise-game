@@ -240,7 +240,8 @@
   function renderShop(msg, cls) {
     const MA = window.MonkeyAvatar;
     const key = myAvatarColorKey();
-    PixelArt.drawAvatarPreview($('shop-preview'), MA.palette(key));
+    PixelArt.drawAvatarPreview($('shop-preview'), MA.palette(key), window.SlimeHats ? SlimeHats.resolveHat(me || { id: 'me' }) : null);
+    renderHatOwned();
     $('shop-color-name').textContent = SHOP_COLOR_NAMES[key] || key;
     $('shop-cash').textContent = '₩' + Number(me ? me.cash : 0).toLocaleString();
     const pal = $('shop-palette');
@@ -296,6 +297,258 @@
     }
   });
 
+
+  // ---- 상점: 슬라임 모자 뽑기 (₩100) ----
+  function myOwnedHats() {
+    if (me && Array.isArray(me.hatsOwned) && me.hatsOwned.length) return me.hatsOwned;
+    try {
+      const obj = JSON.parse(localStorage.getItem('paradise_avatar_hats') || '{}') || {};
+      return me && obj[me.id] && Array.isArray(obj[me.id].owned) ? obj[me.id].owned : [];
+    } catch (_) { return []; }
+  }
+  function saveLocalHats(hat, owned) {
+    if (!me) return;
+    try {
+      const obj = JSON.parse(localStorage.getItem('paradise_avatar_hats') || '{}') || {};
+      obj[me.id] = { hat: hat && hat !== 'none' ? hat : null, owned: owned || [] };
+      localStorage.setItem('paradise_avatar_hats', JSON.stringify(obj));
+    } catch (_) {}
+  }
+  function syncMineAvatar() {
+    const mine = onlinePlayers.find((p) => me && p.id === me.id);
+    if (mine && me) { mine.avatarColor = me.avatarColor; mine.hat = me.hat; }
+    if (GameAPI.trackLobbyPresence) GameAPI.trackLobbyPresence();
+  }
+  function renderHatOwned() {
+    const box = $('hat-owned');
+    if (!box || !window.SlimeHats) return;
+    box.innerHTML = '';
+    const owned = myOwnedHats();
+    const cur = SlimeHats.resolveHat(me || { id: 'me' });
+    const none = document.createElement('button');
+    none.type = 'button';
+    none.className = 'hat-chip' + (!cur ? ' cur' : '');
+    none.textContent = '모자 없음';
+    none.addEventListener('click', () => equipHat(null));
+    box.appendChild(none);
+    if (!owned.length) {
+      const e = document.createElement('span');
+      e.className = 'small-muted';
+      e.textContent = '아직 뽑은 모자가 없어.';
+      box.appendChild(e);
+    }
+    owned.forEach((id) => {
+      const h = SlimeHats.get(id);
+      if (!h) return;
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'hat-chip rank-' + h.rank + (cur === id ? ' cur' : '');
+      const c = document.createElement('canvas');
+      c.width = 48; c.height = 32;
+      const cx = c.getContext('2d');
+      cx.imageSmoothingEnabled = false;
+      SlimeHats.drawAlone(cx, id, 24, 16, 2);
+      b.appendChild(c);
+      const t = document.createElement('span');
+      t.textContent = h.name;
+      b.appendChild(t);
+      b.addEventListener('click', () => equipHat(id));
+      box.appendChild(b);
+    });
+  }
+  async function equipHat(id) {
+    if (!me) return;
+    SFX.click();
+    try {
+      const res = await GameAPI.equipHat(id);
+      if (res.player) me = { ...me, ...res.player };
+      me.hat = id || 'none';
+      saveLocalHats(id, myOwnedHats());
+      syncMineAvatar();
+      renderShop('');
+    } catch (e) {
+      renderShop(e.message || '모자를 바꾸지 못했어.', 'bad');
+    }
+  }
+
+  // 슬롯머신처럼 모자가 촤라락 지나가다 결과에 멈춤. 영웅·전설이면 반짝이 폭발
+  function spinHatReel(resultId) {
+    return new Promise((resolve) => {
+      const cv = $('hat-result-canvas');
+      const cx = cv.getContext('2d');
+      cx.imageSmoothingEnabled = false;
+      const MA = window.MonkeyAvatar;
+      const pal = MA.palette(myAvatarColorKey());
+      const ids = SlimeHats.HATS.map((h) => h.id);
+      const reel = [];
+      for (let i = 0; i < 26; i++) reel.push(ids[Math.floor(Math.random() * ids.length)]);
+      reel.push(resultId);
+      const SLOT = cv.height; // 한 칸 높이(px, 캔버스 좌표)
+      const reelCv = document.createElement('canvas');
+      reelCv.width = cv.width; reelCv.height = cv.height;
+      const target = (reel.length - 1) * SLOT;
+      const dur = 2600;
+      const t0 = performance.now();
+      let lastTick = -1;
+      const step = (now) => {
+        const t = Math.min(1, (now - t0) / dur);
+        const ease = 1 - Math.pow(1 - t, 3);
+        const pos = target * ease;
+        cx.clearRect(0, 0, cv.width, cv.height);
+        const base = Math.floor(pos / SLOT);
+        const off = pos - base * SLOT;
+        for (let k = -1; k <= 1; k++) {
+          const idx = base + k;
+          if (idx < 0 || idx >= reel.length) continue;
+          const y = k * SLOT - off;
+          PixelArt.drawAvatarPreview(reelCv, pal, reel[idx]);
+          cx.drawImage(reelCv, 0, Math.round(y));
+        }
+        // 가운데 표시 화살표
+        cx.fillStyle = '#f7d560';
+        cx.fillRect(0, 44, 8, 8); cx.fillRect(cv.width - 8, 44, 8, 8);
+        const tick = Math.floor(pos / SLOT);
+        if (tick !== lastTick) { lastTick = tick; if (window.SFX && SFX.click && t < 0.95) SFX.click(); }
+        if (t < 1) requestAnimationFrame(step);
+        else {
+          cx.clearRect(0, 0, cv.width, cv.height);
+          PixelArt.drawAvatarPreview(cv, pal, resultId);
+          const h = SlimeHats.get(resultId);
+          if (h && (h.rank === 'legend' || h.rank === 'epic')) burstHat(cv, h.rank);
+          resolve();
+        }
+      };
+      requestAnimationFrame(step);
+    });
+  }
+  function burstHat(cv, rank) {
+    const cx = cv.getContext('2d');
+    const cols = rank === 'legend' ? ['#ffd45a', '#fff6c0', '#ff9ad0', '#8ad8ff', '#ffffff'] : ['#c79bff', '#efe4ff', '#ffffff', '#8ad8ff'];
+    const parts = [];
+    const n = rank === 'legend' ? 46 : 30;
+    for (let i = 0; i < n; i++) {
+      const a = (Math.PI * 2 * i) / n + Math.random() * 0.2;
+      const sp = 40 + Math.random() * 70;
+      parts.push({ x: cv.width / 2, y: cv.height / 2 + 6, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 20, c: cols[i % cols.length], s: 3 + Math.floor(Math.random() * 3) });
+    }
+    const box = $('hat-result');
+    box.classList.add('burst');
+    setTimeout(() => box.classList.remove('burst'), 900);
+    const t0 = performance.now();
+    let last = t0;
+    const snap = document.createElement('canvas');
+    snap.width = cv.width; snap.height = cv.height;
+    snap.getContext('2d').drawImage(cv, 0, 0);
+    const step = (now) => {
+      const dt = Math.min(0.05, (now - last) / 1000); last = now;
+      const t = (now - t0) / 1000;
+      cx.clearRect(0, 0, cv.width, cv.height);
+      cx.drawImage(snap, 0, 0);
+      parts.forEach((p) => {
+        p.vy += 120 * dt; p.x += p.vx * dt; p.y += p.vy * dt;
+        cx.fillStyle = p.c;
+        cx.fillRect(Math.round(p.x), Math.round(p.y), p.s, p.s);
+      });
+      if (t < 1.1) requestAnimationFrame(step);
+      else { cx.clearRect(0, 0, cv.width, cv.height); cx.drawImage(snap, 0, 0); }
+    };
+    requestAnimationFrame(step);
+  }
+
+  let hatBusy = false;
+  $('btn-shop-hat').addEventListener('click', async () => {
+    if (hatBusy || !me) return;
+    SFX.click();
+    if (Number(me.cash) < 100) {
+      renderShop('캐쉬가 부족해. 모자 뽑기는 ₩100이 필요해.', 'bad');
+      return;
+    }
+    hatBusy = true;
+    $('btn-shop-hat').disabled = true;
+    try {
+      const res = await GameAPI.drawHat();
+      const ownedBefore = myOwnedHats();
+      if (res.player) me = res.player;
+      me.hat = res.hat;
+      const owned = Array.isArray(me.hatsOwned) && me.hatsOwned.length ? me.hatsOwned : (ownedBefore.includes(res.hat) ? ownedBefore : ownedBefore.concat([res.hat]));
+      me.hatsOwned = owned;
+      saveLocalHats(res.hat, owned);
+      syncMineAvatar();
+      updateHud();
+      const h = SlimeHats.get(res.hat);
+      const rank = SlimeHats.RANKS[h.rank];
+      const box = $('hat-result');
+      box.classList.remove('hide');
+      box.className = 'hat-result spinning';
+      const rk = $('hat-result-rank');
+      rk.textContent = '???';
+      $('hat-result-name').textContent = '돌아가는 중...';
+      $('hat-result-dup').textContent = '';
+      $('shop-msg').textContent = '';
+      await spinHatReel(res.hat);
+      box.className = 'hat-result rank-' + h.rank;
+      rk.textContent = rank.label;
+      const cv = $('hat-result-canvas');
+      const cx = cv.getContext('2d');
+      cx.imageSmoothingEnabled = false;
+      cx.clearRect(0, 0, cv.width, cv.height);
+      const MA = window.MonkeyAvatar;
+      const key = myAvatarColorKey();
+      PixelArt.drawAvatarPreview(cv, MA.palette(key), res.hat);
+      $('hat-result-name').textContent = h.name;
+      $('hat-result-dup').textContent = res.duplicate ? '이미 가지고 있던 모자라 다시 썼어.' : '새 모자! 바로 썼어.';
+      renderShop('모자 뽑기 완료! -₩100', 'ok');
+      if (h.rank === 'legend' || h.rank === 'epic') SFX.score(); else SFX.ok();
+    } catch (e) {
+      renderShop(e.message || '모자를 뽑지 못했어.', 'bad');
+    } finally {
+      hatBusy = false;
+      $('btn-shop-hat').disabled = false;
+    }
+  });
+
+  // ---- 미니게임: 슬라임 점프 ----
+  let jumpReady = false;
+  function setupJumpGame() {
+    if (jumpReady) return;
+    jumpReady = true;
+    JumpGame.init($('jump-canvas'), {
+      nick: nickOrGuest,
+      player: () => me || { id: 'me' },
+      onOver: async (r) => {
+        $('jump-res-score').textContent = r.meters.toLocaleString() + ' M';
+        $('jump-res-best').textContent = r.isNew ? '🎉 새 최고 기록!' : '내 최고 기록: ' + r.best.toLocaleString() + ' M';
+        $('jump-res-detail').textContent = '모은 코인 ' + r.coins + '개 (₩' + (r.coins * 10).toLocaleString() + ')';
+        $('jump-best-badge').textContent = '최고 ' + r.best.toLocaleString() + ' M';
+        $('jump-result').classList.remove('hide');
+        if (r.isNew) SFX.ok();
+        const cashEl = $('jump-res-cash');
+        cashEl.textContent = '';
+        cashEl.classList.add('hide');
+        try {
+          const res = await GameAPI.submitJump(r.coins, r.meters);
+          if (res && res.player && typeof res.cashDelta === 'number') {
+            me = res.player;
+            updateHud();
+            cashEl.textContent = '+₩' + res.cashDelta;
+            cashEl.classList.remove('hide');
+          } else if (res && res.unavailable) {
+            cashEl.textContent = '온라인 보상은 아직 준비 중이야';
+            cashEl.classList.remove('hide');
+          }
+        } catch (err) {}
+      },
+    });
+    $('btn-jump-back').addEventListener('click', () => { SFX.click(); openGamesHub(); });
+    $('btn-jump-retry').addEventListener('click', () => { SFX.click(); openJumpScreen(); });
+  }
+  function openJumpScreen() {
+    setupJumpGame();
+    $('jump-result').classList.add('hide');
+    $('jump-best-badge').textContent = '최고 ' + JumpGame.getBest().toLocaleString() + ' M';
+    JumpGame.start();
+  }
+
   // HUD buttons: My Code modal & Mute
   $('btn-my-code').addEventListener('click', () => {
     SFX.click();
@@ -337,17 +590,18 @@
     stopFuturesLoop();
     stopScoreGames();
     $('games-hub').classList.remove('hide');
-    ['quiz', 'volleyball', 'futures', 'stack', 'newstaff'].forEach((g) => $('game-' + g).classList.add('hide'));
+    ['quiz', 'volleyball', 'futures', 'stack', 'newstaff', 'jump'].forEach((g) => $('game-' + g).classList.add('hide'));
   }
 
   function openSubGame(name) {
     $('games-hub').classList.add('hide');
-    ['quiz', 'volleyball', 'futures', 'stack', 'newstaff'].forEach((g) => $('game-' + g).classList.toggle('hide', g !== name));
+    ['quiz', 'volleyball', 'futures', 'stack', 'newstaff', 'jump'].forEach((g) => $('game-' + g).classList.toggle('hide', g !== name));
     if (name === 'quiz') initQuizScreen();
     if (name === 'volleyball') initVolleyballScreen();
     if (name === 'futures') initFuturesScreen();
     if (name === 'stack') openStackScreen();
     if (name === 'newstaff') openNewstaffScreen();
+    if (name === 'jump') openJumpScreen();
   }
 
   document.querySelectorAll('[data-open-game]').forEach((card) => {
@@ -1482,6 +1736,7 @@
   function stopScoreGames() {
     if (window.StackGame && StackGame.stop) StackGame.stop();
     if (window.NewStaffGame && NewStaffGame.stop) NewStaffGame.stop();
+    if (window.JumpGame && JumpGame.stop) JumpGame.stop();
   }
   function nickOrGuest() { return me && me.nickname ? me.nickname : 'guest'; }
 
@@ -1563,6 +1818,7 @@
         futures: data.futuresRanking,
         stack: data.stackRanking,
         vb: data.vbRanking,
+        jump: data.jumpRanking,
       };
       const list = lists[currentRankTab] || [];
       if (!list.length) {
@@ -1581,6 +1837,7 @@
           val = (n > 0 ? '+' : n < 0 ? '-' : '') + '₩' + Math.abs(n).toLocaleString();
         } else if (currentRankTab === 'stack') val = Number(p.bestStack || 0).toLocaleString() + '층';
         else if (currentRankTab === 'vb') val = Number(p.vbWins || 0).toLocaleString() + '승';
+        else if (currentRankTab === 'jump') val = Number(p.bestJump || 0).toLocaleString() + ' M';
         row.innerHTML = '<span class="rank-num">' + (idx + 1) + '위</span>' +
           '<span class="rank-name">' + escapeHtml(p.nickname) + '</span>' +
           '<span class="rank-val">' + val + '</span>';
