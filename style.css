@@ -716,3 +716,21 @@ canvas {
 .sg-res-best { font-size: 14px; color: #fff8e6; }
 .sg-res-detail { font-size: 12px; color: var(--text-muted); }
 .sg-result .res-note { font-size: 11px; }
+
+.rank-tabs { flex-wrap: wrap; }
+.rank-tabs .seg-btn { flex: 1 1 30%; min-width: 92px; }
+
+/* ---- 상점 ---- */
+.shop-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.shop-preview { display: flex; align-items: center; gap: 12px; background: #1b2138; border: 2px solid #43517d; padding: 8px 12px; margin-bottom: 10px; }
+#shop-preview { width: 96px; height: 80px; image-rendering: pixelated; }
+.shop-color-name { font-size: 15px; font-weight: bold; color: var(--gold); margin-top: 2px; }
+.shop-item { display: flex; align-items: center; gap: 8px; background: #2c3657; border: 2px solid #1a2138; padding: 8px; }
+.shop-item-text { flex: 1; }
+.shop-item-name { font-weight: bold; font-size: 13px; margin-bottom: 2px; }
+.shop-palette { display: flex; gap: 6px; justify-content: center; margin-top: 10px; }
+.shop-swatch { width: 26px; height: 22px; border: 2px solid #1a2138; }
+.shop-swatch.cur { border-color: #fffdf5; box-shadow: 0 0 0 2px var(--gold); }
+.shop-msg { min-height: 16px; font-size: 12px; text-align: center; margin: 8px 0 0; color: #9eb0d1; }
+.shop-msg.bad { color: #ff8a80; }
+.shop-msg.ok { color: #7ef2d4; }

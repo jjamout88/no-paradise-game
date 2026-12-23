@@ -38,7 +38,7 @@
   function updateHud() {
     if (!me) return;
     $('hud-nick').textContent = me.nickname;
-    $('hud-cash').textContent = Number(me.cash).toLocaleString() + ' C';
+    $('hud-cash').textContent = '₩' + Number(me.cash).toLocaleString();
     $('hud-online').textContent = '접속 ' + Math.max(1, onlinePlayers.length) + '명';
     renderOfficeOnlineChips();
   }
@@ -51,7 +51,7 @@
     list.forEach((p) => {
       const span = document.createElement('span');
       span.className = 'online-chip';
-      span.textContent = p.nickname + ' (' + Number(p.cash || 0).toLocaleString() + ' C)';
+      span.textContent = p.nickname + ' (₩' + Number(p.cash || 0).toLocaleString() + ')';
       box.appendChild(span);
     });
   }
@@ -208,6 +208,7 @@
     for (const hs of PixelArt.OFFICE_HOTSPOTS) {
       if (x >= hs.x && x <= hs.x + hs.w && y >= hs.y && y <= hs.y + hs.h) {
         SFX.click();
+        if (hs.id === 'shop') { openShop(); return; }
         switchTab(hs.id);
         return;
       }
@@ -221,6 +222,78 @@
       switchTab('games');
       openSubGame(btn.dataset.goGame);
     });
+  });
+
+  // ---- 상점: 슬라임 색 다시 뽑기 (₩50) ----
+  const SHOP_COLOR_NAMES = { yellow: '노랑', mint: '민트', coral: '코랄', lavender: '라벤더', brown: '갈색', sky: '하늘' };
+  function myAvatarColorKey() {
+    const MA = window.MonkeyAvatar;
+    return MA.PALETTE_KEYS[MA.resolveColorIndex(me || { id: 'me' })];
+  }
+  function saveLocalAvatarColor(id, color) {
+    try {
+      const obj = JSON.parse(localStorage.getItem('paradise_avatar_colors') || '{}') || {};
+      obj[id] = { avatarColor: color };
+      localStorage.setItem('paradise_avatar_colors', JSON.stringify(obj));
+    } catch (_) {}
+  }
+  function renderShop(msg, cls) {
+    const MA = window.MonkeyAvatar;
+    const key = myAvatarColorKey();
+    PixelArt.drawAvatarPreview($('shop-preview'), MA.palette(key));
+    $('shop-color-name').textContent = SHOP_COLOR_NAMES[key] || key;
+    $('shop-cash').textContent = '₩' + Number(me ? me.cash : 0).toLocaleString();
+    const pal = $('shop-palette');
+    pal.innerHTML = '';
+    MA.PALETTE_KEYS.forEach((k) => {
+      const d = document.createElement('span');
+      d.className = 'shop-swatch' + (k === key ? ' cur' : '');
+      d.style.background = MA.palette(k).F;
+      d.title = SHOP_COLOR_NAMES[k];
+      pal.appendChild(d);
+    });
+    const m = $('shop-msg');
+    m.textContent = msg || '';
+    m.className = 'shop-msg' + (cls ? ' ' + cls : '');
+  }
+  function openShop() {
+    renderShop('');
+    $('modal-shop').classList.remove('hide');
+  }
+  $('btn-shop-close').addEventListener('click', () => $('modal-shop').classList.add('hide'));
+  $('modal-shop').addEventListener('click', (e) => { if (e.target === $('modal-shop')) $('modal-shop').classList.add('hide'); });
+  let shopBusy = false;
+  $('btn-shop-reroll').addEventListener('click', async () => {
+    if (shopBusy || !me) return;
+    SFX.click();
+    if (Number(me.cash) < 50) {
+      renderShop('캐쉬가 부족해. 색 다시 뽑기는 ₩50이 필요해.', 'bad');
+      return;
+    }
+    shopBusy = true;
+    $('btn-shop-reroll').disabled = true;
+    const before = myAvatarColorKey();
+    try {
+      const res = await GameAPI.rerollAvatar(before);
+      if (res.player) me = res.player;
+      if (res.avatarColor) {
+        me.avatarColor = res.avatarColor;
+        saveLocalAvatarColor(me.id, res.avatarColor);
+      }
+      const mine = onlinePlayers.find((p) => p.id === me.id);
+      if (mine) mine.avatarColor = me.avatarColor;
+      if (GameAPI.trackLobbyPresence) GameAPI.trackLobbyPresence();
+      updateHud();
+      const name = SHOP_COLOR_NAMES[me.avatarColor] || me.avatarColor;
+      renderShop(res.localOnly
+        ? '색이 ' + name + ' 색으로 바뀌었어. (온라인 상점 준비 전이라 이 기기에만 저장되고 캐쉬는 안 빠졌어)'
+        : '색이 ' + name + ' 색으로 바뀌었어! -₩50', res.localOnly ? '' : 'ok');
+    } catch (e) {
+      renderShop(e.message || '색을 바꾸지 못했어.', 'bad');
+    } finally {
+      shopBusy = false;
+      $('btn-shop-reroll').disabled = false;
+    }
   });
 
   // HUD buttons: My Code modal & Mute
@@ -441,7 +514,7 @@
       const res = await GameAPI.submitQuiz(quizState.correct);
       me = res.player;
       updateHud();
-      $('quiz-res-cash').textContent = '+' + res.cashDelta + ' C';
+      $('quiz-res-cash').textContent = '+₩' + res.cashDelta;
       $('quiz-res-cash').className = 'res-cash';
       $('quiz-res-best').textContent = res.newBest
         ? '🎉 새 최고 기록 달성! (' + res.bestQuizScore + '개)'
@@ -453,12 +526,13 @@
   }
 
   // =====================================================================
-  // MINI-GAME 2: 도트배구 (실시간 1v1, 15점 선승, 승 +50 / 패 +10)
+  // MINI-GAME 2: 도트배구 (실시간 1v1, 7점 선승, 승 +50 / 패 +10)
   // =====================================================================
   let vbSide = 0; // 1, 2, or 0 (spectator)
   let vbInRoom = false;
   let vbInput = { left: false, right: false, jump: false, spike: false };
   let vbP1Name = 'P1', vbP2Name = 'P2';
+  let vbP1Avatar = null, vbP2Avatar = null; // 원숭이 아바타 색 결정용 { id, avatarColor?, colorSeed? }
   let vbLastScore = [0, 0];
   let vbLatestState = null;
   let vbRafId = null;
@@ -471,7 +545,7 @@
         return;
       }
       if (vbLatestState) {
-        VolleyballGfx.draw($('vb-canvas'), vbLatestState, vbP1Name, vbP2Name, vbSide);
+        VolleyballGfx.draw($('vb-canvas'), vbLatestState, vbP1Name, vbP2Name, vbSide, vbP1Avatar, vbP2Avatar);
       }
       vbRafId = requestAnimationFrame(loop);
     };
@@ -624,6 +698,8 @@
     vbSide = 1;
     vbP1Name = myName;
     vbP2Name = VolleyCpu.CPU_NAME;
+    vbP1Avatar = me ? { id: me.id, avatarColor: me.avatarColor, colorSeed: me.colorSeed } : { id: 'name:' + myName };
+    vbP2Avatar = { id: 'cpu' };
     vbInput = { left: false, right: false, jump: false, spike: false };
     cpu.on = true;
     cpu.st = VolleyCpu.createState(1);
@@ -657,7 +733,7 @@
 
     const loop = () => {
       if (!cpu.on) { cpu.raf = null; return; }
-      VolleyballGfx.draw($('vb-canvas'), cpu.st, vbP1Name, vbP2Name, 1);
+      VolleyballGfx.draw($('vb-canvas'), cpu.st, vbP1Name, vbP2Name, 1, vbP1Avatar, vbP2Avatar);
       cpu.raf = requestAnimationFrame(loop);
     };
     cpu.raf = requestAnimationFrame(loop);
@@ -679,7 +755,7 @@
       $('vb-status-badge').textContent = '종료';
       $('vb-res-title').textContent = winner === 1 ? '🏆 승리!' : '아쉬운 패배';
       $('vb-res-score').textContent = vbP1Name + ' ' + st.score1 + ' : ' + st.score2 + ' 🤖 ' + VolleyCpu.CPU_NAME;
-      $('vb-res-cash').textContent = '+0 C';
+      $('vb-res-cash').textContent = '+₩0';
       $('vb-res-note').textContent = '컴퓨터 대전은 연습 경기라 캐쉬가 변하지 않아.';
       $('btn-vb-lobby-return').textContent = '다시 / 대기실로';
       if (winner === 1) SFX.ok(); else SFX.no();
@@ -736,9 +812,9 @@
   const FUT_PV_RATE = 0.004;    // 1포인트당 손익 = 베팅액 × 0.004 × 레버리지 (시뮬레이션으로 정한 값)
   const FUT_LIQ_FRAC = 0.92;    // 평가손실이 베팅액의 92%면 강제청산
   const FUT_MIN_BET = 10;       // 최소 베팅 10 C (잔고가 10 C 미만이면 남은 잔고 전부)
-  const fmtC = (v) => Math.round(v).toLocaleString() + ' C';
-  const fmtCash = (v) => (v < 0 ? '-' : '+') + Math.abs(Math.round(v)).toLocaleString() + ' C';
-  const fmtFee = (v) => (Math.round(v * 100) / 100).toLocaleString() + ' C';
+  const fmtC = (v) => '₩' + Math.round(v).toLocaleString();
+  const fmtCash = (v) => (v < 0 ? '-' : '+') + '₩' + Math.abs(Math.round(v)).toLocaleString();
+  const fmtFee = (v) => '₩' + (Math.round(v * 100) / 100).toLocaleString();
   // 지금 잔고로 걸 수 있는 최소 베팅액
   function futMinBet() { return Math.min(FUT_MIN_BET, fut.bal); }
   // 수수료까지 내고 진입할 수 있는지 (100% 베팅 계산이 1 C 이상 나오는지)
@@ -1335,7 +1411,7 @@
     const badge = $('fut-pos-badge');
     if (fut.pos) {
       badge.classList.remove('hide');
-      badge.textContent = (fut.pos.dir > 0 ? '롱 ' : '숏 ') + (fut.lev ? 'x10 ' : '') + Math.round(fut.pos.bet) + ' C';
+      badge.textContent = (fut.pos.dir > 0 ? '롱 ' : '숏 ') + (fut.lev ? 'x10 ' : '') + '₩' + Math.round(fut.pos.bet);
     } else {
       badge.classList.add('hide');
     }
@@ -1364,11 +1440,11 @@
       me = res.player;
       updateHud();
       const cEl = $('fut-res-cash');
-      cEl.textContent = (res.actualDelta >= 0 ? '+' : '') + res.actualDelta + ' C';
+      cEl.textContent = (res.actualDelta >= 0 ? '+' : '-') + '₩' + Math.abs(res.actualDelta);
       cEl.className = 'res-cash ' + (res.actualDelta < 0 ? 'neg' : '');
       $('fut-res-note').textContent = '시작 ' + fmtC(fut.startCash) + ' → 종료 ' + fmtC(fut.bal) +
         ' · 거래 ' + fut.trades + '회 · 수수료 합계 ' + fmtFee(fut.feesPaid) +
-        ' · 현재 보유 캐쉬: ' + me.cash.toLocaleString() + ' C' +
+        ' · 현재 보유 캐쉬: ' + '₩' + me.cash.toLocaleString() +
         (me.cash === 0 ? ' (0에서 멈춤!)' : '');
     } catch (err) {
       $('fut-res-cash').textContent = '정산 오류';
@@ -1431,7 +1507,7 @@
           if (res && res.player && typeof res.cashDelta === 'number') {
             me = res.player;
             updateHud();
-            cashEl.textContent = '+' + res.cashDelta + ' C';
+            cashEl.textContent = '+₩' + res.cashDelta;
             cashEl.classList.remove('hide');
           }
         } catch (err) {
@@ -1442,13 +1518,14 @@
     NewStaffGame.init($('newstaff-canvas'), {
       nick: nickOrGuest,
       onScore: (sc) => { $('newstaff-best-badge').textContent = '최고 ' + Math.max(NewStaffGame.getBest(), sc) + '점'; },
-      onOver: (r) => {
+      onOver: async (r) => {
         $('newstaff-res-score').textContent = r.score + '점';
         $('newstaff-res-best').textContent = r.isNew ? '🎉 새 최고 기록!' : '내 최고 기록: ' + r.best + '점';
         $('newstaff-res-detail').textContent = '맞힌 신입 ' + r.hits + '명 · 퍼펙트 ' + r.perfects + '번 · 최대 콤보 ' + r.maxCombo;
         $('newstaff-best-badge').textContent = '최고 ' + r.best + '점';
         $('newstaff-result').classList.remove('hide');
         if (r.isNew) SFX.ok();
+        try { await GameAPI.submitNewstaff(r.score); } catch (err) {}
       },
     });
     $('btn-stack-back').addEventListener('click', () => { SFX.click(); openGamesHub(); });
@@ -1479,7 +1556,15 @@
       const data = await GameAPI.getRankings();
       const box = $('ranking-list');
       box.innerHTML = '';
-      const list = currentRankTab === 'cash' ? data.cashRanking : data.quizRanking;
+      const lists = {
+        cash: data.cashRanking,
+        quiz: data.quizRanking,
+        newstaff: data.newstaffRanking,
+        futures: data.futuresRanking,
+        stack: data.stackRanking,
+        vb: data.vbRanking,
+      };
+      const list = lists[currentRankTab] || [];
       if (!list.length) {
         box.innerHTML = '<p class="small-muted center">아직 기록이 없어.</p>';
         return;
@@ -1487,9 +1572,15 @@
       list.forEach((p, idx) => {
         const row = document.createElement('div');
         row.className = 'rank-row' + (me && p.id === me.id ? ' me' : '');
-        const val = currentRankTab === 'cash'
-          ? Number(p.cash).toLocaleString() + ' C'
-          : p.bestQuizScore + ' / 10';
+        let val = '';
+        if (currentRankTab === 'cash') val = '₩' + Number(p.cash).toLocaleString();
+        else if (currentRankTab === 'quiz') val = p.bestQuizScore + ' / 10';
+        else if (currentRankTab === 'newstaff') val = Number(p.bestNewstaff || 0).toLocaleString() + '점';
+        else if (currentRankTab === 'futures') {
+          const n = Number(p.bestFuturesPnl || 0);
+          val = (n > 0 ? '+' : n < 0 ? '-' : '') + '₩' + Math.abs(n).toLocaleString();
+        } else if (currentRankTab === 'stack') val = Number(p.bestStack || 0).toLocaleString() + '층';
+        else if (currentRankTab === 'vb') val = Number(p.vbWins || 0).toLocaleString() + '승';
         row.innerHTML = '<span class="rank-num">' + (idx + 1) + '위</span>' +
           '<span class="rank-name">' + escapeHtml(p.nickname) + '</span>' +
           '<span class="rank-val">' + val + '</span>';
@@ -1500,19 +1591,13 @@
     }
   }
 
-  $('rank-tab-cash').addEventListener('click', () => {
-    SFX.click();
-    currentRankTab = 'cash';
-    $('rank-tab-cash').classList.add('active');
-    $('rank-tab-quiz').classList.remove('active');
-    loadRankings();
-  });
-  $('rank-tab-quiz').addEventListener('click', () => {
-    SFX.click();
-    currentRankTab = 'quiz';
-    $('rank-tab-quiz').classList.add('active');
-    $('rank-tab-cash').classList.remove('active');
-    loadRankings();
+  document.querySelectorAll('[data-rank]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      SFX.click();
+      currentRankTab = btn.getAttribute('data-rank');
+      document.querySelectorAll('[data-rank]').forEach((b) => b.classList.toggle('active', b === btn));
+      loadRankings();
+    });
   });
 
   // =====================================================================
@@ -1631,8 +1716,9 @@
         await GameAPI.updatePost(editingPostId, title, body);
         showToast('글을 수정했어.');
       } else {
-        await GameAPI.createPost(title, body);
-        showToast('글을 등록했어.');
+        const res = await GameAPI.createPost(title, body);
+        if (res && res.player) { me = res.player; updateHud(); }
+        showToast('글을 등록했어. -₩100');
       }
       SFX.ok();
       await loadBoard();
@@ -1692,10 +1778,14 @@
     const input = $('input-chat');
     const body = input.value.trim();
     if (!body) return;
-    input.value = '';
     SFX.click();
     if (!GameAPI.sendWs({ type: 'chat_send', body })) {
-      GameAPI.req('/api/chat', { method: 'POST', body: JSON.stringify({ body }) }).catch(() => {});
+      GameAPI.req('/api/chat', { method: 'POST', body: JSON.stringify({ body }) }).then((res) => {
+        input.value = '';
+        if (res && res.player) { me = res.player; updateHud(); }
+      }).catch((err) => showToast(err.message));
+    } else {
+      input.value = '';
     }
   });
 
@@ -1716,6 +1806,12 @@
       updateHud();
     } else if (msg.type === 'chat_message') {
       appendChatMessage(msg.message);
+    } else if (msg.type === 'cash_update' && msg.player) {
+      me = msg.player;
+      updateHud();
+    } else if (msg.type === 'chat_err') {
+      showToast(msg.error);
+      SFX.no();
     } else if (msg.type === 'vb_rooms') {
       renderVbRooms(msg.rooms || []);
     } else if (msg.type === 'vb_err') {
@@ -1733,6 +1829,8 @@
       vbSide = msg.side;
       vbP1Name = msg.p1.nickname;
       vbP2Name = msg.p2.nickname;
+      vbP1Avatar = msg.p1 || { id: 'name:' + vbP1Name };
+      vbP2Avatar = msg.p2 || { id: 'name:' + vbP2Name };
       vbLastScore = [0, 0];
       vbInput = { left: false, right: false, jump: false, spike: false };
       $('vb-p1-name').textContent = vbP1Name + (vbSide === 1 ? ' (나)' : '');
@@ -1750,7 +1848,7 @@
       $('vb-status-badge').textContent = vbSide === 0 ? '관전중' : '대전중';
       vbLatestState = msg.state;
       VolleyballGfx.resetEffects();
-      VolleyballGfx.draw($('vb-canvas'), vbLatestState, vbP1Name, vbP2Name, vbSide);
+      VolleyballGfx.draw($('vb-canvas'), vbLatestState, vbP1Name, vbP2Name, vbSide, vbP1Avatar, vbP2Avatar);
       startVbRenderLoop();
       SFX.ok();
     } else if (msg.type === 'vb_state') {
@@ -1780,7 +1878,7 @@
       if (iWon) myDelta = s.winnerDelta || 0;
       else if (iLost) myDelta = s.loserDelta || 0;
 
-      $('vb-res-cash').textContent = '+' + myDelta + ' C';
+      $('vb-res-cash').textContent = '+₩' + myDelta;
       $('vb-res-note').textContent = s.dailyCapReached
         ? '같은 상대와는 하루 5판까지만 캐쉬를 받을 수 있어.'
         : '오늘 이 상대와 보상 판수: ' + (s.dailyCount || 0) + ' / 5';

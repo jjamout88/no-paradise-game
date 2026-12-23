@@ -60,7 +60,7 @@
           <span id="hud-online" class="hud-badge">접속 1명</span>
         </div>
         <div class="hud-right">
-          <span id="hud-cash" class="hud-cash">1,000 C</span>
+          <span id="hud-cash" class="hud-cash">₩1,000</span>
           <button id="btn-my-code" class="hud-icon-btn" type="button" title="내 로그인코드">🔑</button>
           <button id="btn-mute" class="hud-icon-btn" type="button" title="효과음 켜기/끄기">🔊</button>
         </div>
@@ -72,14 +72,14 @@
         <div id="view-office" class="view">
           <div class="office-canvas-wrap">
             <canvas id="office-canvas" width="358" height="390"></canvas>
-            <div class="office-tip">가구(오락기·트로피·화이트보드·커피존)를 눌러 바로 이동!</div>
+            <div class="office-tip">가구(오락기·트로피·화이트보드·커피존·상점)를 눌러 바로 이동!</div>
           </div>
 
           <div class="office-quick-grid">
             <button class="quick-card" data-go-game="quiz" type="button">
               <span class="qc-icon">🔤</span>
               <span class="qc-name">초성퀴즈</span>
-              <span class="qc-sub">정답×10 C</span>
+              <span class="qc-sub">정답×₩10</span>
             </button>
             <button class="quick-card" data-go-game="volleyball" type="button">
               <span class="qc-icon">🏐</span>
@@ -136,7 +136,7 @@
                 <span class="gc-title">4. 도트배구 (1v1 실시간)</span>
                 <span class="gc-tag tag-teal">실시간 대전</span>
               </div>
-              <p class="gc-desc">15점 선승 (듀스 없음). 이기면 50 C, 지면 10 C! 같은 상대와는 하루 5판까지 보상.</p>
+              <p class="gc-desc">7점 선승 (듀스 없음). 이기면 ₩50, 지면 ₩10! 같은 상대와는 하루 5판까지 보상.</p>
               <button class="px-btn btn-accent full" type="button">배구 대기실 입장</button>
             </div>
 
@@ -161,7 +161,7 @@
 
             <div id="quiz-stage-ready" class="panel center-box">
               <p class="quiz-rule">코스피·코스닥 상장사 초성을 보고<br>10초 안에 회사 이름을 입력해!</p>
-              <p class="quiz-rule-sub">같은 초성의 다른 상장사를 써도 정답 인정!<br>정답 1개당 +10 C · 최고 기록 랭킹 반영</p>
+              <p class="quiz-rule-sub">같은 초성의 다른 상장사를 써도 정답 인정!<br>정답 1개당 +₩10 · 최고 기록 랭킹 반영</p>
               <button id="btn-quiz-start" class="px-btn btn-primary" type="button">10문제 시작!</button>
             </div>
 
@@ -187,7 +187,7 @@
 
             <div id="quiz-stage-result" class="panel center-box hide">
               <div class="res-big" id="quiz-res-score">0 / 10</div>
-              <div class="res-cash" id="quiz-res-cash">+0 C</div>
+              <div class="res-cash" id="quiz-res-cash">+₩0</div>
               <div id="quiz-res-best" class="res-note"></div>
               <div id="quiz-res-list" class="quiz-review-list"></div>
               <div class="row gap8 full mt8">
@@ -201,7 +201,7 @@
           <div id="game-volleyball" class="sub-game hide">
             <div class="sub-head">
               <button id="btn-vb-back" class="px-btn btn-sm btn-sub" type="button">◀ 나가기</button>
-              <span class="sub-title">도트배구 (15점 선승)</span>
+              <span class="sub-title">도트배구 (7점 선승)</span>
               <span id="vb-status-badge" class="sub-badge">대기실</span>
             </div>
 
@@ -215,7 +215,7 @@
                   <button class="px-btn btn-sm vb-level" data-level="hard" type="button">어려움</button>
                 </div>
                 <button id="btn-vb-cpu" class="px-btn btn-warn full mt6" type="button">🤖 컴퓨터랑 대결 시작!</button>
-                <p class="small-muted mt4">15점 선승 · 연습 경기라 캐쉬 변동 없음</p>
+                <p class="small-muted mt4">7점 선승 · 연습 경기라 캐쉬 변동 없음</p>
               </div>
               <div class="vb-mode-divider"><span>또는 온라인 대전</span></div>
               <div class="row between mb8">
@@ -225,7 +225,7 @@
               <div id="vb-room-list" class="vb-room-list">
                 <p class="small-muted">열린 방이 없어. 방을 만들어 상대를 기다려봐!</p>
               </div>
-              <p class="small-muted mt8">※ 2명이 같은 서버에 접속해 방을 만들고 참가하면 실시간 1v1 대전이 시작돼. (승 +50 C / 패 +10 C, 같은 상대 하루 5판 보상)</p>
+              <p class="small-muted mt8">※ 2명이 같은 서버에 접속해 방을 만들고 참가하면 실시간 1v1 대전이 시작돼. (승 +₩50 / 패 +₩10, 같은 상대 하루 5판 보상)</p>
             </div>
 
             <!-- 대기 중 화면 -->
@@ -242,7 +242,7 @@
                   <span id="vb-p1-name">P1</span>
                   <strong id="vb-s1">0</strong>
                 </div>
-                <div class="vb-vs">15점 선승</div>
+                <div class="vb-vs">7점 선승</div>
                 <div class="vb-side p2-col">
                   <strong id="vb-s2">0</strong>
                   <span id="vb-p2-name">P2</span>
@@ -269,7 +269,7 @@
             <div id="vb-result" class="panel center-box hide">
               <div id="vb-res-title" class="res-big">승리!</div>
               <div id="vb-res-score" class="quiz-rule">15 : 10</div>
-              <div id="vb-res-cash" class="res-cash">+50 C</div>
+              <div id="vb-res-cash" class="res-cash">+₩50</div>
               <div id="vb-res-note" class="res-note"></div>
               <button id="btn-vb-lobby-return" class="px-btn btn-primary mt8" type="button">대기실로 돌아가기</button>
             </div>
@@ -293,7 +293,7 @@
             <!-- 준비 화면 -->
             <div id="fut-ready" class="panel center-box">
               <p class="quiz-rule">바나나스닥1 기반 30초 나스닥 선물 단타!<br>내 캐쉬가 곧 잔고 · 30봉 × 1초</p>
-              <p class="quiz-rule-sub">지금 가진 캐쉬로 시작하고, 끝나면 번 만큼·잃은 만큼 캐쉬가 <strong>그대로 1:1</strong> 반영돼.<br>진입할 때와 청산할 때 각각 <strong>수수료 2 C + 베팅액의 0.05%</strong>가 나가.<br>(최소 베팅 10 C · 캐쉬는 최저 0 C)</p>
+              <p class="quiz-rule-sub">지금 가진 캐쉬로 시작하고, 끝나면 번 만큼·잃은 만큼 캐쉬가 <strong>그대로 1:1</strong> 반영돼.<br>진입할 때와 청산할 때 각각 <strong>수수료 ₩2 + 베팅액의 0.05%</strong>가 나가.<br>(최소 베팅 ₩10 · 캐쉬는 최저 ₩0)</p>
               <button id="btn-fut-start" class="px-btn btn-warn" type="button">30초 단타 시작!</button>
             </div>
 
@@ -307,7 +307,7 @@
               <div class="fut-hud">
                 <div>
                   <div class="small-muted">내 잔고 (캐쉬)</div>
-                  <div id="fut-bal" class="fut-bal">0 C</div>
+                  <div id="fut-bal" class="fut-bal">₩0</div>
                 </div>
                 <div class="fut-hud-mid">
                   <canvas id="fut-mascot" width="44" height="44"></canvas>
@@ -315,7 +315,7 @@
                 </div>
                 <div style="text-align:right">
                   <div class="small-muted">현재 손익</div>
-                  <div id="fut-pnl" class="fut-pnl">0 C</div>
+                  <div id="fut-pnl" class="fut-pnl">₩0</div>
                 </div>
               </div>
               <div class="fut-chart-wrap">
@@ -341,8 +341,8 @@
 
             <!-- 결과 화면 -->
             <div id="fut-result" class="panel center-box hide">
-              <div class="res-big" id="fut-res-dollar">0 C</div>
-              <div class="res-cash" id="fut-res-cash">0 C</div>
+              <div class="res-big" id="fut-res-dollar">₩0</div>
+              <div class="res-cash" id="fut-res-cash">₩0</div>
               <div id="fut-res-note" class="res-note"></div>
               <div class="row gap8 full mt8">
                 <button id="btn-fut-retry" class="px-btn btn-warn flex1" type="button">한 판 더</button>
@@ -389,7 +389,7 @@
                 <div class="res-big" id="newstaff-res-score">0점</div>
                 <div class="sg-res-best" id="newstaff-res-best"></div>
                 <div class="sg-res-detail" id="newstaff-res-detail"></div>
-                <div class="res-note">캐쉬 보상과 랭킹은 아직 정하지 않았어. 최고 기록은 이 기기에만 저장돼.</div>
+                <div class="res-note">캐쉬 보상은 아직 정하지 않았어. 최고 점수는 랭킹에 올라가.</div>
                 <div class="row gap8 full mt8">
                   <button id="btn-newstaff-retry" class="px-btn btn-warn flex1" type="button">한 판 더</button>
                   <button class="px-btn btn-sub flex1 btn-back-hub" type="button">미니게임 목록</button>
@@ -402,9 +402,13 @@
         <!-- [탭 3] 랭킹 -->
         <div id="view-ranking" class="view hide">
           <h2 class="sec-title">🏆 사무실 랭킹</h2>
-          <div class="seg-tabs mb8">
-            <button id="rank-tab-cash" class="seg-btn active" type="button">누적 캐쉬</button>
-            <button id="rank-tab-quiz" class="seg-btn" type="button">초성퀴즈 최고기록</button>
+          <div class="seg-tabs mb8 rank-tabs">
+            <button id="rank-tab-cash" class="seg-btn active" type="button" data-rank="cash">누적 캐쉬</button>
+            <button id="rank-tab-quiz" class="seg-btn" type="button" data-rank="quiz">초성퀴즈</button>
+            <button class="seg-btn" type="button" data-rank="newstaff">신입 빠따</button>
+            <button class="seg-btn" type="button" data-rank="futures">선물투자</button>
+            <button class="seg-btn" type="button" data-rank="stack">끝없이 쌓기</button>
+            <button class="seg-btn" type="button" data-rank="vb">도트배구</button>
           </div>
           <div id="ranking-list" class="panel rank-list"></div>
         </div>
@@ -413,7 +417,7 @@
         <div id="view-board" class="view hide">
           <div class="row between mb8">
             <h2 class="sec-title" style="margin:0">📋 자유게시판</h2>
-            <button id="btn-board-new" class="px-btn btn-sm btn-primary" type="button">+ 글쓰기</button>
+            <button id="btn-board-new" class="px-btn btn-sm btn-primary" type="button">+ 글쓰기 (₩100)</button>
           </div>
 
           <div id="board-list" class="board-list"></div>
@@ -455,11 +459,11 @@
         <div id="view-chat" class="view hide">
           <div class="row between mb6">
             <h2 class="sec-title" style="margin:0">💬 사무실 단체 채팅</h2>
-            <span class="small-muted">전체 채팅 · 기록 유지</span>
+            <span class="small-muted">한 번에 ₩1 · 최근 200개만 남아</span>
           </div>
           <div id="chat-messages" class="panel chat-messages"></div>
           <form id="form-chat" class="row gap6 mt8">
-            <input id="input-chat" class="px-input flex1" type="text" maxlength="300" placeholder="사무실에 한마디..." autocomplete="off">
+            <input id="input-chat" class="px-input flex1" type="text" maxlength="300" placeholder="사무실에 한마디... (₩1)" autocomplete="off">
             <button class="px-btn btn-primary" type="submit">전송</button>
           </form>
         </div>
@@ -476,6 +480,32 @@
     </section>
 
     <!-- 내 로그인코드 모달 -->
+    <div id="modal-shop" class="modal-backdrop hide">
+      <div class="panel modal-card shop-card">
+        <div class="shop-head">
+          <div class="mini-title">🛒 슬라임 상점</div>
+          <span id="shop-cash" class="hud-cash">₩0</span>
+        </div>
+        <div class="shop-preview">
+          <canvas id="shop-preview" width="96" height="80"></canvas>
+          <div class="shop-preview-info">
+            <div class="small-muted">내 슬라임</div>
+            <div id="shop-color-name" class="shop-color-name">-</div>
+          </div>
+        </div>
+        <div class="shop-item">
+          <div class="shop-item-text">
+            <div class="shop-item-name">🎲 슬라임 색 다시 뽑기</div>
+            <div class="small-muted">지금 색이 아닌 다른 색으로 랜덤 변경</div>
+          </div>
+          <button id="btn-shop-reroll" class="px-btn btn-accent" type="button">₩50</button>
+        </div>
+        <div id="shop-palette" class="shop-palette"></div>
+        <p id="shop-msg" class="shop-msg"></p>
+        <button id="btn-shop-close" class="px-btn btn-sub full mt8" type="button">닫기</button>
+      </div>
+    </div>
+
     <div id="modal-code" class="modal-backdrop hide">
       <div class="panel modal-card">
         <div class="mini-title mb8">🔑 내 로그인코드</div>
@@ -497,6 +527,7 @@
   <script src="sfx.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
   <script src="api.js"></script>
+  <script src="monkey-avatar.js"></script>
   <script src="pixel-art.js"></script>
   <script src="volleyball-gfx.js"></script>
   <script src="volleyball-cpu.js"></script>

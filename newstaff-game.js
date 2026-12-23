@@ -441,11 +441,17 @@ window.NewStaffGame = (function () {
 
   function newStaff() {
     G.pitchN++;
-    // 초반 1.05초에서 시작, 맞힐 때마다 0.025초씩 짧아지고 0.38초에서 멈춤
-    const dur = Math.max(0.38, 1.05 - G.hits * 0.025) * (0.92 + R() * 0.16);
+    // 초반 0.52초에서 시작, 맞힐 때마다 0.028초씩 짧아지고 0.16초에서 멈춤
+    const dur = Math.max(0.16, 0.52 - G.hits * 0.028) * (0.92 + R() * 0.16);
+    // 가끔 변화구: 뒤로 갈수록 빨라짐 / 뒤로 갈수록 느려짐 / 중간에 멈칫
+    let change = 'normal';
+    if (G.pitchN >= 2 && R() < 0.38) {
+      const kinds = ['rush', 'slow', 'hesitate'];
+      change = kinds[(R() * kinds.length) | 0];
+    }
     const kind = (R() * STAFF.length) | 0;
     const lane = (R() - 0.5) * 30;
-    G.staff = { t: 0, dur, kind, lane, judged: 0, spin: R() < 0.5 ? 1 : -1, papers: R() < 0.5 };
+    G.staff = { t: 0, dur, kind, lane, judged: 0, spin: R() < 0.5 ? 1 : -1, papers: R() < 0.5, change };
     G.swing = -1;
     G.trail = [];
   }
@@ -561,7 +567,11 @@ window.NewStaffGame = (function () {
     }
     else if (G.phase === 'pitch') {
       const s = G.staff;
-      s.t += dts / s.dur;
+      let pace = 1;
+      if (s.change === 'rush') pace = 0.62 + 0.95 * s.t;          // 처음엔 느리다가 끝에서 빨라짐
+      else if (s.change === 'slow') pace = 1.45 - 0.9 * s.t;      // 처음엔 빠르다가 끝에서 느려짐
+      else if (s.change === 'hesitate') pace = (s.t > 0.38 && s.t < 0.58) ? 0.22 : 1.18; // 중간에 멈칫
+      s.t += dts / s.dur * pace;
       const p = staffPos(s, s.t);
       G.trail.push({ x: p.x, y: p.y, sc: p.sc }); if (G.trail.length > 6) G.trail.shift();
       if (!s.judged && s.t >= CONTACT_T) {
@@ -1144,10 +1154,17 @@ window.NewStaffGame = (function () {
     let outer = inner + (outer0 - inner) * (1 - k);
     if (outer < 8) outer = 8;
     const near = Math.abs(s.t - ideal) * s.dur <= GOOD;
+    // 힌트는 처음 두 번만 또렷하고, 그다음부터 옅어지다가 6번째부터 사라짐
+    const n = G.pitchN;
+    let fade = 1;
+    if (n <= 2) fade = 1;
+    else if (n >= 6) fade = 0;
+    else fade = 1 - (n - 2) / 4;
+    if (fade <= 0) return;
     ctx.save();
-    ctx.globalAlpha = 0.30;
+    ctx.globalAlpha = 0.30 * fade;
     pxRing(spot.x, spot.y, inner, near ? '#fffdf2' : '#f7d560');
-    ctx.globalAlpha = 0.36;
+    ctx.globalAlpha = 0.36 * fade;
     pxRing(spot.x, spot.y, outer, k > 1.02 ? '#8fb4ee' : '#fff8e6');
     ctx.restore();
   }

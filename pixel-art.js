@@ -161,6 +161,7 @@ window.PixelArt = (function () {
     { id: 'board', label: '화이트보드(게시판)', x: 108, y: 30, w: 112, h: 58 },
     { id: 'ranking', label: '트로피장(랭킹)', x: 248, y: 44, w: 88, h: 74 },
     { id: 'chat', label: '커피존(채팅)', x: 242, y: 278, w: 98, h: 86 },
+    { id: 'shop', label: '상점', x: 10, y: 282, w: 66, h: 90 },
   ];
 
   function drawOffice(canvas, players, latestChatMap, frame) {
@@ -259,15 +260,34 @@ window.PixelArt = (function () {
       ctx.fillRect(dx + 64, dy + 11, 4, 3);
     });
 
-    // 화분
-    ctx.fillStyle = '#cc6b47';
-    ctx.fillRect(22, 316, 26, 22);
-    ctx.fillStyle = '#7a361d';
-    ctx.fillRect(20, 314, 30, 4);
-    ctx.fillStyle = '#3fa360';
-    ctx.fillRect(20, 294, 30, 20);
-    ctx.fillStyle = '#62cf84';
-    ctx.fillRect(26, 286, 18, 14);
+    // [핫스팟 5] 왼쪽 아래 상점 (슬라임 꾸미기)
+    // 차양
+    for (let i = 0; i < 6; i++) {
+      ctx.fillStyle = i % 2 === 0 ? '#e8574f' : '#fff5e0';
+      ctx.fillRect(12 + i * 10, 286, 10, 10);
+    }
+    ctx.fillStyle = '#8c3530';
+    ctx.fillRect(10, 284, 64, 3);
+    ctx.fillRect(10, 296, 64, 2);
+    // 진열장
+    ctx.fillStyle = '#734a24';
+    ctx.fillRect(14, 298, 56, 40);
+    ctx.fillStyle = '#9e6b3b';
+    ctx.fillRect(17, 301, 50, 22);
+    // 진열된 색색의 슬라임 병
+    ['#6be5c8', '#ffd95a', '#b8a8ff', '#86c5f5'].forEach((c, i) => {
+      const jx = 20 + i * 12;
+      ctx.fillStyle = '#252f4d';
+      ctx.fillRect(jx, 306, 9, 13);
+      ctx.fillStyle = c;
+      ctx.fillRect(jx + 1, 309, 7, 9);
+      ctx.fillRect(jx + 2, 307, 5, 2);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(jx + 2, 310, 2, 2);
+    });
+    ctx.fillStyle = '#f7d560';
+    ctx.fillRect(20, 328, 44, 6);
+    drawTag(ctx, 16, 342, '🛒 상점');
 
     // [핫스팟 4] 커피 라운지 (채팅)
     ctx.fillStyle = '#5c4673';
@@ -291,16 +311,19 @@ window.PixelArt = (function () {
       [176, 302],
     ];
     const list = players.length ? players : [{ id: 'me', nickname: '나' }];
+    const MA = window.MonkeyAvatar;
     list.slice(0, 5).forEach((p, idx) => {
       const [bx, by] = spots[idx % spots.length];
       const bob = Math.sin(frame / 10 + idx * 1.7) > 0 ? 0 : -2;
-      const pal = AVATAR_PALS[idx % AVATAR_PALS.length];
-      drawSprite(ctx, CHAR_BODY, pal, bx, by + bob, 2.5, idx % 2 === 1);
+      // 원숭이 아바타: 색은 목록 순서가 아니라 플레이어 id 기준으로 결정
+      const pal = MA.palette(MA.resolveColorIndex(p));
+      drawSprite(ctx, MA.OFFICE, pal, bx, by + bob - 2, 2, idx % 2 === 1);
+      const cxAvatar = bx + 16; // 16px 폭 * 2배 / 2
 
       // 닉네임 라벨
       ctx.font = 'bold 11px monospace';
       const tw = ctx.measureText(p.nickname).width;
-      const lx = Math.round(bx + 17 - tw / 2);
+      const lx = Math.round(cxAvatar - tw / 2);
       ctx.fillStyle = 'rgba(26, 32, 54, 0.85)';
       ctx.fillRect(lx - 4, by + 37, tw + 8, 15);
       ctx.fillStyle = '#fffdf5';
@@ -311,7 +334,7 @@ window.PixelArt = (function () {
       if (msg) {
         const shortMsg = msg.length > 10 ? msg.slice(0, 10) + '…' : msg;
         const mw = ctx.measureText(shortMsg).width;
-        const mx = Math.max(8, Math.min(W - mw - 18, Math.round(bx + 17 - mw / 2)));
+        const mx = Math.max(8, Math.min(W - mw - 18, Math.round(cxAvatar - mw / 2)));
         const my = by - (idx % 2 === 0 ? 22 : 40);
         ctx.fillStyle = '#fffdf5';
         ctx.fillRect(mx - 5, my, mw + 10, 16);
@@ -433,11 +456,20 @@ window.PixelArt = (function () {
     }
   }
 
+  function drawAvatarPreview(canvas, pal) {
+    const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    const MA = window.MonkeyAvatar;
+    drawSprite(ctx, MA.OFFICE, pal, Math.round((canvas.width - 64) / 2), Math.round((canvas.height - 72) / 2), 4, false);
+  }
+
   return {
     OFFICE_HOTSPOTS,
     drawTitleBanner,
     drawOffice,
     drawVolleyball,
+    drawAvatarPreview,
     drawFuturesMascot,
   };
 })();

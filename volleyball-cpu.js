@@ -2,7 +2,7 @@
 // 플레이어 = 왼쪽(P1), 컴퓨터 = 오른쪽(P2). 서버 정산 없음(캐쉬 변동 없음).
 window.VolleyCpu = (function () {
   const COURT_W = 360, FLOOR_Y = 236, NET_X = 180, NET_TOP_Y = 140, NET_HALF_W = 5;
-  const P_RADIUS = 25, B_RADIUS = 15, WIN_SCORE = 15;
+  const P_RADIUS = 25, B_RADIUS = 15, WIN_SCORE = 7;
   const BALL_G = 0.25;
   const CPU_NAME = '컴퓨터';
 

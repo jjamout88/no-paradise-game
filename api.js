@@ -51,6 +51,9 @@ window.GameAPI = (function () {
     async submitStack(floors) {
       return this.req('/api/stack/submit', { method: 'POST', body: JSON.stringify({ floors }) });
     }
+    async submitNewstaff(score) {
+      return this.req('/api/newstaff/submit', { method: 'POST', body: JSON.stringify({ score }) });
+    }
     async startFutures() {
       return this.req('/api/futures/start', { method: 'POST', body: '{}' });
     }
@@ -71,6 +74,9 @@ window.GameAPI = (function () {
       return this.req('/api/board/' + postId + '/comments', { method: 'POST', body: JSON.stringify({ body }) });
     }
     async getChat() { return this.req('/api/chat'); }
+    async rerollAvatar(current) {
+      return this.req('/api/shop/reroll', { method: 'POST', body: JSON.stringify({ current }) });
+    }
 
     onEvent(fn) {
       this.listeners.add(fn);
@@ -120,7 +126,7 @@ window.GameAPI = (function () {
   // Broadcast로 상태를 송신하고, 게스트(P2)는 입력만 Broadcast로 송신한다.
   // 경기 종료/기권 시 캐쉬 정산은 서버 RPC(paradise_settle_volleyball)가 match_id 멱등성 및 하루 5판 제한을 강제한다.
   const COURT_W = 360, FLOOR_Y = 236, NET_X = 180, NET_TOP_Y = 140, NET_HALF_W = 5;
-  const P_RADIUS = 25, B_RADIUS = 15, WIN_SCORE = 15;
+  const P_RADIUS = 25, B_RADIUS = 15, WIN_SCORE = 7;
 
   function createVbState(serveSide = 1) {
     return {
@@ -218,6 +224,19 @@ window.GameAPI = (function () {
       }
     }
 
+    async submitNewstaff(score) {
+      try {
+        const res = await this.rpc('paradise_submit_newstaff', { p_code: this.code, p_score: Math.max(0, Math.floor(Number(score) || 0)) });
+        if (res && res.player) {
+          this.me = res.player;
+          this.trackLobbyPresence();
+        }
+        return res;
+      } catch (e) {
+        return null;
+      }
+    }
+
     async startFutures() {
       return this.rpc('paradise_start_futures', { p_code: this.code });
     }
@@ -247,6 +266,31 @@ window.GameAPI = (function () {
       return this.rpc('paradise_add_comment', { p_code: this.code, p_post_id: postId, p_body: body });
     }
     async getChat() { return this.rpc('paradise_get_chat'); }
+    // 온라인에서 서버에 저장된 색 (DB 함수가 아직 없으면 null)
+    localAvatarColor() {
+      try {
+        const obj = JSON.parse(localStorage.getItem('paradise_avatar_colors') || '{}');
+        return this.me && obj[this.me.id] ? obj[this.me.id].avatarColor || null : null;
+      } catch (_) { return null; }
+    }
+    async rerollAvatar(current) {
+      try {
+        return await this.rpc('paradise_reroll_avatar', { p_code: this.code, p_current: current || null });
+      } catch (e) {
+        // 상점 DB 함수가 아직 적용되지 않았으면: 색만 이 기기에 저장 (캐쉬는 서버에서만 바꿀 수 있어 차감 안 함)
+        if (!/paradise_reroll_avatar|schema cache|Could not find the function/i.test(String(e && e.message))) throw e;
+        if (!this.me) throw e;
+        const keys = ['yellow', 'mint', 'coral', 'lavender', 'brown', 'sky'];
+        let obj = {};
+        try { obj = JSON.parse(localStorage.getItem('paradise_avatar_colors') || '{}') || {}; } catch (_) {}
+        let cur = keys.indexOf(current);
+        if (cur < 0) cur = 0;
+        const next = keys[(cur + 1 + Math.floor(Math.random() * (keys.length - 1))) % keys.length];
+        obj[this.me.id] = { avatarColor: next };
+        localStorage.setItem('paradise_avatar_colors', JSON.stringify(obj));
+        return { avatarColor: next, localOnly: true, player: { ...this.me, avatarColor: next } };
+      }
+    }
 
     onEvent(fn) {
       this.listeners.add(fn);
@@ -264,6 +308,7 @@ window.GameAPI = (function () {
         id: this.me.id,
         nickname: this.me.nickname,
         cash: this.me.cash,
+        avatarColor: this.me.avatarColor || this.localAvatarColor() || null,
         vbRoom: this.vbRoom,
       }).catch(() => {});
     }
@@ -288,7 +333,7 @@ window.GameAPI = (function () {
             arr.forEach((entry) => {
               if (entry.id && !seenP.has(entry.id)) {
                 seenP.add(entry.id);
-                players.push({ id: entry.id, nickname: entry.nickname, cash: entry.cash });
+                players.push({ id: entry.id, nickname: entry.nickname, cash: entry.cash, avatarColor: entry.avatarColor || null });
               }
               if (entry.vbRoom && entry.vbRoom.id) {
                 rooms.push(entry.vbRoom);
@@ -329,13 +374,17 @@ window.GameAPI = (function () {
       if (obj.type === 'chat_send') {
         this.rpc('paradise_send_chat', { p_code: this.code, p_body: obj.body })
           .then((res) => {
+            if (res && res.player) {
+              this.me = res.player;
+              this.emit({ type: 'cash_update', player: res.player });
+            }
             if (this.lobbyCh) {
               this.lobbyCh.send({ type: 'broadcast', event: 'chat_message', payload: { message: res.message } });
             } else {
               this.emit({ type: 'chat_message', message: res.message });
             }
           })
-          .catch((e) => console.error(e));
+          .catch((e) => this.emit({ type: 'chat_err', error: (e && e.message) || '채팅을 못 보냈어.' }));
         return true;
       }
       if (obj.type === 'vb_list') {
@@ -403,8 +452,8 @@ window.GameAPI = (function () {
         this.vbMatch = {
           roomId,
           matchId,
-          p1: { id: this.me.id, nickname: this.me.nickname },
-          p2: { id: guest.id, nickname: guest.nickname },
+          p1: { id: this.me.id, nickname: this.me.nickname, avatarColor: this.me.avatarColor || null },
+          p2: { id: guest.id, nickname: guest.nickname, avatarColor: guest.avatarColor || null },
           state,
           inp1: { left: false, right: false, jump: false, spike: false },
           inp2: { left: false, right: false, jump: false, spike: false },
@@ -538,7 +587,7 @@ window.GameAPI = (function () {
         if (status === 'SUBSCRIBED') {
           ch.track({ id: this.me.id, nickname: this.me.nickname, role: this.vbRole });
           if (this.vbRole === 'guest') {
-            ch.send({ type: 'broadcast', event: 'vb_join_req', payload: { player: { id: this.me.id, nickname: this.me.nickname } } });
+            ch.send({ type: 'broadcast', event: 'vb_join_req', payload: { player: { id: this.me.id, nickname: this.me.nickname, avatarColor: this.me.avatarColor || this.localAvatarColor() || null } } });
           }
         }
       });

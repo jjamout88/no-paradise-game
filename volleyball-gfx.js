@@ -8,336 +8,21 @@ window.VolleyballGfx = (function () {
   // o=외곽선, H=밝은하이라이트, Y=기본몸통, D=몸통음영, B=크림배, b=배음영
   // e=눈동자, w=눈반짝임, c=볼터치, m=입, T=넥타이, t=넥타이음영, S=땀방울
 
-  const SPR_IDLE_1 = [
-    '.........ooo....ooo.........',
-    '........oHHHo..oHHHo........',
-    '.......oHYYHo..oHYYHo.......',
-    '.......oHYYYooooYYYHo.......',
-    '......oHYYYYYYYYYYYYHo......',
-    '.....oHYYYYYYYYYYYYYYHo.....',
-    '....oHYYYYYYYYYYYYYYYYDo....',
-    '....oYYYYYYYYYYYYYYYYYDo....',
-    '...oYYYYewYYYYYYYYewYYYDo...',
-    '...oYYYYeeYYYYYYYYeeYYYDo...',
-    '...oYYYeeYYYYmmYYYYeeYYDo...',
-    '...oYYcccYYYYmmYYYYcccYDo...',
-    '...oYYYYYYYYYTTYYYYYYYYDo...',
-    '...oYYYYYBBBBtTBBBBYYYYDo...',
-    '..oYYYYBBBBBBTTBBBBBBYYYDo..',
-    '..oYYYBBBBBBBtTBBBBBBBYYDo..',
-    '.oHYYoBBBBBBBTTBBBBBBBoYYDo.',
-    '.oYYYoBBBBBBBtTBBBBBBBoYDDo.',
-    '..ooo.oBBBBBBTTBBBBBBo.ooo..',
-    '......oBBBBbbbbbbBBBBo......',
-    '......oYBBBBbbbbBBBBDo......',
-    '.......oYYYYYYYYYYYDDo......',
-    '.......oYYYYYYYYYYDDDo......',
-    '........ooYYYYYYYYDoo.......',
-    '.......oYYYoo..ooYDDo.......',
-    '.......oYYDo....oYDDo.......',
-    '.......ooooo....ooooo.......',
-    '............................',
-  ];
+  // 원숭이 아바타 스프라이트 (monkey-avatar.js, 28x28)
+  const MK = window.MonkeyAvatar;
+  const SPR_IDLE_1 = MK.SPRITES.IDLE1;
+  const SPR_IDLE_2 = MK.SPRITES.IDLE2;
+  const SPR_MOVE_1 = MK.SPRITES.MOVE1;
+  const SPR_MOVE_2 = MK.SPRITES.MOVE2;
+  const SPR_JUMP = MK.SPRITES.JUMP;
+  const SPR_SPIKE = MK.SPRITES.SPIKE;
+  const SPR_DIVE = MK.SPRITES.DIVE;
+  const SPR_WIN = MK.SPRITES.WIN;
+  const SPR_LOSE = MK.SPRITES.LOSE;
 
-  const SPR_IDLE_2 = [
-    '............................',
-    '.........ooo....ooo.........',
-    '........oHHHo..oHHHo........',
-    '.......oHYYHo..oHYYHo.......',
-    '......ooHYYYooooYYYHoo......',
-    '.....oHYYYYYYYYYYYYYYHo.....',
-    '....oHYYYYYYYYYYYYYYYYDo....',
-    '...oHYYYYYYYYYYYYYYYYYYDo...',
-    '...oYYYYewYYYYYYYYewYYYDo...',
-    '...oYYYYeeYYYYYYYYeeYYYDo...',
-    '...oYYYeeYYYYmmYYYYeeYYDo...',
-    '...oYYcccYYYYmmYYYYcccYDo...',
-    '...oYYYYYYYYYTTYYYYYYYYDo...',
-    '..oYYYYYYBBBBtTBBBBYYYYYDo..',
-    '..oYYYYBBBBBBTTBBBBBBYYYDo..',
-    '.oHYYYBBBBBBBtTBBBBBBBYYYDo.',
-    '.oYYYoBBBBBBBTTBBBBBBBoYYDo.',
-    '..ooo.oBBBBBBtTBBBBBBo.ooo..',
-    '......oBBBBBBTTBBBBBBo......',
-    '......oBBBBbbbbbbBBBBo......',
-    '......oYBBBBbbbbBBBBDo......',
-    '.......oYYYYYYYYYYYDDo......',
-    '.......ooYYYYYYYYYDDoo......',
-    '.......oYYYYooooYDDDo.......',
-    '......oYYYDo....oYDDDo......',
-    '......oYYDDo....oYDDDo......',
-    '......oooooo....oooooo......',
-    '............................',
-  ];
-
-  const SPR_MOVE_1 = [
-    '........ooo....ooo..........',
-    '.......oHHHo..oHHHo.........',
-    '......oHYYHo..oHYYHo........',
-    '......oHYYYooooYYYHo........',
-    '.....oHYYYYYYYYYYYYHo.......',
-    '....oHYYYYYYYYYYYYYYDo......',
-    '....oYYYYYYYYYYYYYYYYDo.....',
-    '...oYYYYewYYYYYYewYYYYDo....',
-    '...oYYYYeeYYYYYYeeYYYYDo....',
-    '...oYYYeeYYYmmYYYeeYYYDo....',
-    '...oYYcccYYYmmYYYcccYYDo....',
-    '....oYYYYYYYTTYYYYYYYDo.....',
-    '...oYYYYBBBBtTBBBBYYYYDo....',
-    '..oHYYYBBBBBBTTBBBBBBYYDo...',
-    '..oYYYBBBBBBBtTBBBBBBBoYo...',
-    '...ooo.oBBBBBTTBBBBBo.oYo...',
-    '.......oBBBBbtTBBBBBo..oo...',
-    '.......oYBBBbbbbBBBBDo......',
-    '........oYYYYYYYYYYDDo......',
-    '........oYYYYYYYYYDDDo......',
-    '........ooYYYYYYYYDoo.......',
-    '.......oYYYoo....ooYDDo.....',
-    '......oYYYDo......oYYDDo....',
-    '.....oYYDDo........oYDDo....',
-    '.....ooooo..........oooo....',
-    '............................',
-    '............................',
-    '............................',
-  ];
-
-  const SPR_MOVE_2 = [
-    '............................',
-    '.........ooo....ooo.........',
-    '........oHHHo..oHHHo........',
-    '.......oHYYHo..oHYYHo.......',
-    '.......oHYYYooooYYYHo.......',
-    '......oHYYYYYYYYYYYYHo......',
-    '.....oHYYYYYYYYYYYYYYDo.....',
-    '....oYYYYYYYYYYYYYYYYYDo....',
-    '....oYYYYewYYYYYYewYYYDo....',
-    '....oYYYYeeYYYYYYeeYYYDo....',
-    '....oYYYeeYYYmmYYYeeYYDo....',
-    '....oYYcccYYYmmYYYcccYDo....',
-    '.....oYYYYYYYTTYYYYYYDo.....',
-    '....oYYYYBBBBtTBBBBYYYDo....',
-    '...oYYYBBBBBBTTBBBBBBYYDo...',
-    '...oYYoBBBBBBtTBBBBBBBoYo...',
-    '....oo.oBBBBBTTBBBBBo.ooo...',
-    '.......oBBBBbbbbBBBBo.......',
-    '.......oYBBBbbbbBBBBDo......',
-    '........oYYYYYYYYYYDDo......',
-    '........ooYYYYYYYYDDoo......',
-    '.........oYYYooooYDDo.......',
-    '........oYYYDo..oYDDo.......',
-    '........oYYDDo..oYDDo.......',
-    '........ooooo....oooo.......',
-    '............................',
-    '............................',
-    '............................',
-  ];
-
-  const SPR_JUMP = [
-    '.........ooo....ooo.........',
-    '........oHHHo..oHHHo........',
-    '.......oHYYHo..oHYYHo.......',
-    '..ooo..oHYYYooooYYYHo..ooo..',
-    '.oHHYo.oHYYYYYYYYYYHo.oYHHo.',
-    '.oYYYYooYYYYYYYYYYYYooYYYYo.',
-    '.oYYYYYYYYYYYYYYYYYYYYYYYDo.',
-    '..oYYYYYewYYYYYYYYewYYYYDo..',
-    '...oYYYYeeYYYYYYYYeeYYYDo...',
-    '...oYYYeeYYYYmmYYYYeeYYDo...',
-    '...oYYcccYYYYmmYYYYcccYDo...',
-    '....ooYYYYYYYTTYYYYYYYoo....',
-    '.....oYYYBBBBtTBBBBYYDo.....',
-    '.....oYYBBBBBBTTBBBBBYDo....',
-    '.....oYYBBBBBBtTBBBBBYDo....',
-    '.....oYYBBBBBBTTBBBBBYDo....',
-    '......oYBBBBbbbbBBBBYDo.....',
-    '......oYBBBBbbbbBBBBYDo.....',
-    '.......oYYYYYYYYYYYDDo......',
-    '.......oYYYYYYYYYYDDDo......',
-    '........oYYYYooYYYYDo.......',
-    '........oYYYo..oYYDDo.......',
-    '........oYYDo..oYYDDo.......',
-    '.........oYYo..oYDDo........',
-    '.........ooo....ooo.........',
-    '............................',
-    '............................',
-    '............................',
-  ];
-
-  const SPR_SPIKE = [
-    '...........ooo....ooo.......',
-    '..........oHHHo..oHHHo......',
-    '.........oHYYHo..oHYYHo.....',
-    '.........oHYYYooooYYYHo.....',
-    '........oHYYYYYYYYYYYYHo....',
-    '.......oHYYYYYYYYYYYYYYHo...',
-    '......oYYYYYeeYYYYeeYYYYHo..',
-    '.....oYYYYYYewYYYYewYYYYYHo.',
-    '.....oYYYYYcccYmmYcccYYYYYo.',
-    '.....oYYYYYYYYYmmYYYYYYYYYoo',
-    '....oYYYYYBBBBTTYYYYYYYYYYYo',
-    '...oYYYBBBBBBBtTBBYYYYYYYYo.',
-    '..oHYYBBBBBBBBTTBBBYYYYooo..',
-    '.oYYYBBBBBBBBbtTBBBBYDo.....',
-    '.oYYooBBBBBBBBTTBBBBYDo.....',
-    '..oo..oBBBBbbbbbbBBYDo......',
-    '......oYBBBbbbbbbBBYDo......',
-    '.......oYYYYYYYYYYYDo.......',
-    '.......oYYYYYYYYYDDDo.......',
-    '......oYYYooo..ooYDDo.......',
-    '.....oYYYDo......oYDDo......',
-    '....oYYDDo........oYDDo.....',
-    '....ooooo..........oooo.....',
-    '............................',
-    '............................',
-    '............................',
-    '............................',
-    '............................',
-  ];
-
-  // 정교한 다이브 모션: 앞으로 몸을 쭉 뻗어 앞발로 공을 걷어 올리는 역동적인 포즈 (납작한 팬케이크 X!)
-  const SPR_DIVE = [
-    '............................',
-    '............................',
-    '............................',
-    '............................',
-    '................ooo..ooo....',
-    '...............oHHHookHHo...',
-    '..............oHYYYYYYYHo...',
-    '...........oooHYYYYYYYYYHo..',
-    '........oooHYYYYYYYYewYYYHo.',
-    '......ooHYYYYYYYYYYYeeYYYHo.',
-    '....ooYYYYYYBBBBYYYYeeYYYHo.',
-    '...oYYYYYBBBBBBBBYYcccYmmYo.',
-    '..oYYYYBBBBBBBBBBYYTTYYYYYoo',
-    '.oYYYooYBBBBBBBBBYYtTYYYYYYo',
-    'oYYYDo.oBBBBBBBBbYYTTYYYYYo.',
-    'oYYDo..oYBBBBBBbbYYYYYoooo..',
-    '.ooo...oYYYYYYbbYYYYDo......',
-    '......oYYYoooYYYYYYDo.......',
-    '.....oYYDo...ooYYYYo........',
-    '....oYYDo......oooo.........',
-    '....oooo....................',
-    '............................',
-    '............................',
-    '............................',
-    '............................',
-    '............................',
-    '............................',
-    '............................',
-  ];
-
-  const SPR_WIN = [
-    '.........ooo....ooo.........',
-    '..ooo...oHHHo..oHHHo...ooo..',
-    '.oHHYo..oHYYHo.oHYYHo..oYHHo',
-    '.oYYYYooHYYYYoooYYYYHooYYYYo',
-    '..oYYYYYYYYYYYYYYYYYYYYYYDo.',
-    '...oYYYYYYYYYYYYYYYYYYYYDo..',
-    '...oYYYYeeYYYYYYYYeeYYYDo...',
-    '...oYYYeoYeYYYYYYeoYeYYDo...',
-    '...oYYcccYYYmmmmYYYcccYDo...',
-    '...oYYYYYYYYmmmmYYYYYYYDo...',
-    '....oYYYYYYYYTTYYYYYYYDo....',
-    '....oYYYYBBBBtTBBBBYYYDo....',
-    '.....oYYBBBBBBTTBBBBYDo.....',
-    '.....oYYBBBBBBtTBBBBYDo.....',
-    '.....oYYBBBBBBTTBBBBYDo.....',
-    '......oYBBBBbbbbBBBBYDo.....',
-    '......oYYYYYYYYYYYYDDo......',
-    '.......oYYYYYYYYYYDDDo......',
-    '.......ooYYYYYYYYYDDoo......',
-    '......oYYYoo....ooYDDo......',
-    '.....oYYDDo......oYYDDo.....',
-    '.....ooooo........ooooo.....',
-    '............................',
-    '............................',
-    '............................',
-    '............................',
-    '............................',
-    '............................',
-  ];
-
-  const SPR_LOSE = [
-    '............................',
-    '.........ooo....ooo...SS....',
-    '........oHHHo..oHHHo..SSS...',
-    '.......oHYYHo..oHYYHo..SS...',
-    '.......oHYYYooooYYYHo.......',
-    '......oHYYYYYYYYYYYYHo......',
-    '.....oHYYYYYYYYYYYYYYDo.....',
-    '....oYYYYYYYYYYYYYYYYYDo....',
-    '....oYYYeeYYYYYYYYeeYYDo....',
-    '....oYYYYeeYYYYYYeeYYYDo....',
-    '....oYYYeeYYYYYYYYeeYYDo....',
-    '....oYYcccYYYmmmmYYcccDo....',
-    '....oYYYYYYYYmYYmYYYYYDo....',
-    '...oYYYYYBBBBTTBBBBYYYDo....',
-    '..oYYYYBBBBBBtTBBBBBBYYDo...',
-    '..oYYYBBBBBBBTTBBBBBBBYDo...',
-    '..oYYYoBBBBBBtTBBBBBBoYDo...',
-    '...ooo.oBBBBBTTBBBBBo.ooo...',
-    '.......oBBBBbbbbBBBBo.......',
-    '.......oYBBBbbbbBBBBDo......',
-    '.......oYYYYYYYYYYYDDo......',
-    '........ooYYYYYYYYDDoo......',
-    '.......oYYYoo..ooYDDo.......',
-    '.......oYYDDo..oYYDDo.......',
-    '.......ooooo....ooooo.......',
-    '............................',
-    '............................',
-    '............................',
-  ];
-
-  // k 오타 방지 (SPR_DIVE row 5)
-  SPR_DIVE[5] = '...............oHHHo.oHHo...';
-
-  const PAL_P1 = {
-    o: '#854e0a', // 깊은 호박-브라운 외곽선 (검정 미사용)
-    H: '#fff2a6',
-    Y: '#ffd447',
-    D: '#e5a922',
-    B: '#fff8d6',
-    b: '#edd895',
-    e: '#4a2906',
-    w: '#ffffff',
-    c: '#f27263',
-    m: '#993d18',
-    T: '#e43b44', // 빨간 넥타이
-    t: '#a3212a',
-    S: '#78ccff',
-  };
-
-  const PAL_P2 = {
-    o: '#125245', // 깊은 청록 외곽선 (검정 미사용)
-    H: '#c4fff0',
-    Y: '#5ce0c0',
-    D: '#34b597',
-    B: '#e6fff9',
-    b: '#b3e6da',
-    e: '#0d362d',
-    w: '#ffffff',
-    c: '#f0829e',
-    m: '#195c4e',
-    T: '#3b7dd8', // 코발트 넥타이
-    t: '#1e4a8c',
-    S: '#78ccff',
-  };
-
-  const PAL_SPEC_A = {
-    o: '#7d2f2b',
-    H: '#ffd6cc',
-    Y: '#ff9685',
-    D: '#db6e5c',
-    B: '#ffede8',
-    b: '#ebd0c8',
-    e: '#471715',
-    w: '#ffffff',
-    c: '#ffd447',
-    m: '#752924',
-    T: '#3fb89c',
-    t: '#1d6b58',
-    S: '#78ccff',
-  };
+  // 색 팔레트는 monkey-avatar.js 공용 팔레트 사용 (id 해시 기반, 저장 덮어쓰기 지원)
+  const PAL_SPEC_A = MK.PALETTES.coral;
+  const PAL_SPEC_B = MK.PALETTES.lavender;
 
   // 로컬 비주얼 이펙트 상태
   let frame = 0;
@@ -629,7 +314,7 @@ window.VolleyballGfx = (function () {
     }
     const specBounce = cheering ? (Math.sin(t * 0.55) > 0 ? -7 : 0) : (Math.sin(t / 14) > 0 ? -1 : 0);
     drawSprite(ctx, cheering ? SPR_WIN : SPR_IDLE_1, PAL_SPEC_A, 132, 184 + specBounce, 0.85, false);
-    drawSprite(ctx, cheering ? SPR_WIN : SPR_IDLE_2, PAL_P1, 228, 184 + specBounce, 0.85, true);
+    drawSprite(ctx, cheering ? SPR_WIN : SPR_IDLE_2, PAL_SPEC_B, 228, 184 + specBounce, 0.85, true);
     if (cheering) {
       // 응원 깃발
       ctx.fillStyle = '#e43b44';
@@ -735,7 +420,11 @@ window.VolleyballGfx = (function () {
     return ((frame >> 4) % 2 === 0) ? SPR_IDLE_1 : SPR_IDLE_2;
   }
 
-  function draw(canvas, state, p1Name, p2Name, mySide) {
+  // p1Avatar / p2Avatar: { id, avatarColor?, colorSeed? } (없으면 이름 기반)
+  function draw(canvas, state, p1Name, p2Name, mySide, p1Avatar, p2Avatar) {
+    const [ci1, ci2] = MK.resolveMatchColors(p1Avatar || { id: 'name:' + p1Name }, p2Avatar || { id: 'name:' + p2Name });
+    const PAL_P1 = MK.palette(ci1);
+    const PAL_P2 = MK.palette(ci2);
     const ctx = canvas.getContext('2d');
     ctx.imageSmoothingEnabled = false;
     const W = canvas.width;
@@ -831,8 +520,8 @@ window.VolleyballGfx = (function () {
     drawSprite(ctx, spr2, PAL_P2, state.p2.x, state.p2.y - 2, 2, state.p2.dir < 0);
 
     // 캐릭터 발밑 닉네임 태그
-    drawMiniName(ctx, state.p1.x, FLOOR_Y + 12, p1Name, '#ffd447', mySide === 1);
-    drawMiniName(ctx, state.p2.x, FLOOR_Y + 12, p2Name, '#5ce0c0', mySide === 2);
+    drawMiniName(ctx, state.p1.x, FLOOR_Y + 12, p1Name, PAL_P1.F, mySide === 1);
+    drawMiniName(ctx, state.p2.x, FLOOR_Y + 12, p2Name, PAL_P2.F, mySide === 2);
 
     // 서브 표시기
     if (state.serveReady) {
