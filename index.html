@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+  <meta name="theme-color" content="#1d2236">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22><rect width=%2216%22 height=%2216%22 fill=%22%23262e49%22/><rect x=%223%22 y=%223%22 width=%2210%22 height=%2210%22 fill=%22%23ffd95a%22/><rect x=%227%22 y=%228%22 width=%222%22 height=%225%22 fill=%22%23d94343%22/></svg>">
+  <title>도망친곳에 낙원은 없다</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="app">
+    <!-- ========== 1. 타이틀 / 닉네임 & 로그인코드 화면 ========== -->
+    <section id="screen-auth" class="screen">
+      <div class="auth-hero">
+        <canvas id="title-canvas" width="350" height="156"></canvas>
+        <h1 class="game-title">도망친곳에<br>낙원은 없다</h1>
+        <p class="game-sub">퇴사 후 차린 작은 회계사무소 · 온라인 도트 소셜게임</p>
+      </div>
+
+      <div class="panel auth-panel">
+        <div class="seg-tabs">
+          <button id="tab-register" class="seg-btn active" type="button">새로 입사</button>
+          <button id="tab-login" class="seg-btn" type="button">코드로 복귀</button>
+        </div>
+
+        <form id="form-register" class="auth-form">
+          <label class="field-lbl" for="input-nickname">닉네임 (2~10글자, 중복 불가)</label>
+          <input id="input-nickname" class="px-input" type="text" maxlength="10" placeholder="예: 김회계" autocomplete="off">
+          <button class="px-btn btn-primary" type="submit">입사하고 시작 캐쉬 1,000 받기</button>
+        </form>
+
+        <form id="form-login" class="auth-form hide">
+          <label class="field-lbl" for="input-code">로그인코드 (다른 기기 연동)</label>
+          <input id="input-code" class="px-input mono" type="text" maxlength="16" placeholder="예: ABCD-2345-EFGH" autocomplete="off">
+          <button class="px-btn btn-accent" type="submit">내 사무소로 복귀하기</button>
+        </form>
+
+        <p id="auth-error" class="err-msg hide"></p>
+      </div>
+
+      <!-- 발급된 로그인코드 안내 모달 -->
+      <div id="code-issued-box" class="panel code-issued hide">
+        <div class="code-title">🎉 입사 완료! 로그인코드를 꼭 적어둬</div>
+        <div id="issued-code-val" class="code-val mono"></div>
+        <p class="code-hint">비밀번호는 없어. 다른 폰이나 컴퓨터에서 이 코드를 넣으면 캐쉬와 기록이 그대로 따라와.</p>
+        <div class="row gap8">
+          <button id="btn-copy-issued" class="px-btn btn-sub flex1" type="button">코드 복사</button>
+          <button id="btn-enter-office" class="px-btn btn-primary flex1" type="button">사무소 입장 ▶</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== 2. 메인 앱 셸 (HUD + 탭 컨텐츠 + 하단 메뉴) ========== -->
+    <section id="screen-main" class="screen hide">
+      <!-- 상단 HUD -->
+      <header class="hud">
+        <div class="hud-left">
+          <span id="hud-nick" class="hud-nick">-</span>
+          <span id="hud-online" class="hud-badge">접속 1명</span>
+        </div>
+        <div class="hud-right">
+          <span id="hud-cash" class="hud-cash">1,000 C</span>
+          <button id="btn-my-code" class="hud-icon-btn" type="button" title="내 로그인코드">🔑</button>
+          <button id="btn-mute" class="hud-icon-btn" type="button" title="효과음 켜기/끄기">🔊</button>
+        </div>
+      </header>
+
+      <!-- 탭 영역 -->
+      <main class="main-body">
+        <!-- [탭 1] 사무소 메인 -->
+        <div id="view-office" class="view">
+          <div class="office-canvas-wrap">
+            <canvas id="office-canvas" width="358" height="390"></canvas>
+            <div class="office-tip">가구(오락기·트로피·화이트보드·커피존)를 눌러 바로 이동!</div>
+          </div>
+
+          <div class="office-quick-grid">
+            <button class="quick-card" data-go-game="quiz" type="button">
+              <span class="qc-icon">🔤</span>
+              <span class="qc-name">초성퀴즈</span>
+              <span class="qc-sub">정답×10 C</span>
+            </button>
+            <button class="quick-card" data-go-game="volleyball" type="button">
+              <span class="qc-icon">🏐</span>
+              <span class="qc-name">도트배구</span>
+              <span class="qc-sub">승 50 / 패 10</span>
+            </button>
+            <button class="quick-card" data-go-game="futures" type="button">
+              <span class="qc-icon">📈</span>
+              <span class="qc-name">모의선물</span>
+              <span class="qc-sub">30초 단타</span>
+            </button>
+          </div>
+
+          <div class="panel office-status-bar">
+            <div class="mini-title">현재 사무실 접속자</div>
+            <div id="office-online-list" class="online-chips"></div>
+          </div>
+        </div>
+
+        <!-- [탭 2] 미니게임 -->
+        <div id="view-games" class="view hide">
+          <!-- 허브 -->
+          <div id="games-hub" class="games-hub">
+            <h2 class="sec-title">🎮 사무실 미니게임</h2>
+            <div class="game-card" data-open-game="quiz">
+              <div class="gc-head">
+                <span class="gc-title">1. 회사이름 초성퀴즈</span>
+                <span class="gc-tag">혼자서 · 언제든</span>
+              </div>
+              <p class="gc-desc">코스피·코스닥 상장사 10문제 (문제당 10초). 맞힌 개수 × 10 캐쉬! 캐쉬가 0이어도 가능.</p>
+              <button class="px-btn btn-primary full" type="button">초성퀴즈 시작</button>
+            </div>
+
+            <div class="game-card" data-open-game="volleyball">
+              <div class="gc-head">
+                <span class="gc-title">2. 도트배구 (1v1 실시간)</span>
+                <span class="gc-tag tag-teal">실시간 대전</span>
+              </div>
+              <p class="gc-desc">15점 선승 (듀스 없음). 이기면 50 C, 지면 10 C! 같은 상대와는 하루 5판까지 보상.</p>
+              <button class="px-btn btn-accent full" type="button">배구 대기실 입장</button>
+            </div>
+
+            <div class="game-card" data-open-game="futures">
+              <div class="gc-head">
+                <span class="gc-title">3. 모의선물투자 (30초)</span>
+                <span class="gc-tag tag-red">바나나스닥1 기반</span>
+              </div>
+              <p class="gc-desc">30초 동안 나스닥 선물 단타! 달러 손익 ÷ 10을 캐쉬에 반영 (0 밑으로는 안 내려감).</p>
+              <button class="px-btn btn-warn full" type="button">모의선물 입장</button>
+            </div>
+          </div>
+
+          <!-- 미니게임 1: 회사이름 초성퀴즈 -->
+          <div id="game-quiz" class="sub-game hide">
+            <div class="sub-head">
+              <button class="px-btn btn-sm btn-sub btn-back-hub" type="button">◀ 목록</button>
+              <span class="sub-title">회사이름 초성퀴즈</span>
+              <span id="quiz-progress" class="sub-badge">1 / 10</span>
+            </div>
+
+            <div id="quiz-stage-ready" class="panel center-box">
+              <p class="quiz-rule">코스피·코스닥 상장사 초성을 보고<br>10초 안에 회사 이름을 입력해!</p>
+              <p class="quiz-rule-sub">같은 초성의 다른 상장사를 써도 정답 인정!<br>정답 1개당 +10 C · 최고 기록 랭킹 반영</p>
+              <button id="btn-quiz-start" class="px-btn btn-primary" type="button">10문제 시작!</button>
+            </div>
+
+            <div id="quiz-stage-play" class="panel hide">
+              <div class="quiz-timer-wrap">
+                <div id="quiz-timer-bar" class="quiz-timer-bar"></div>
+              </div>
+              <div class="row between">
+                <span id="quiz-market" class="quiz-market-badge">코스피</span>
+                <span id="quiz-sec" class="quiz-sec">10.0초</span>
+              </div>
+              <div id="quiz-chosung" class="quiz-chosung">ㅅㅅㅈㅈ</div>
+              <div id="quiz-feedback" class="quiz-feedback"></div>
+              <form id="form-quiz-ans" class="row gap8">
+                <input id="input-quiz-ans" class="px-input flex1" type="text" placeholder="회사이름 입력 후 엔터" autocomplete="off">
+                <button class="px-btn btn-primary" type="submit">제출</button>
+              </form>
+              <div class="row between mt8">
+                <span id="quiz-score-live" class="small-muted">맞힌 개수: 0</span>
+                <button id="btn-quiz-skip" class="px-btn btn-sm btn-sub" type="button">패스</button>
+              </div>
+            </div>
+
+            <div id="quiz-stage-result" class="panel center-box hide">
+              <div class="res-big" id="quiz-res-score">0 / 10</div>
+              <div class="res-cash" id="quiz-res-cash">+0 C</div>
+              <div id="quiz-res-best" class="res-note"></div>
+              <div id="quiz-res-list" class="quiz-review-list"></div>
+              <div class="row gap8 full mt8">
+                <button id="btn-quiz-retry" class="px-btn btn-primary flex1" type="button">다시 풀기</button>
+                <button class="px-btn btn-sub flex1 btn-back-hub" type="button">미니게임 목록</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 미니게임 2: 도트배구 -->
+          <div id="game-volleyball" class="sub-game hide">
+            <div class="sub-head">
+              <button id="btn-vb-back" class="px-btn btn-sm btn-sub" type="button">◀ 나가기</button>
+              <span class="sub-title">도트배구 (15점 선승)</span>
+              <span id="vb-status-badge" class="sub-badge">대기실</span>
+            </div>
+
+            <!-- 배구 대기실 -->
+            <div id="vb-lobby" class="panel">
+              <div class="row between mb8">
+                <span class="mini-title">열린 대전 방</span>
+                <button id="btn-vb-create" class="px-btn btn-sm btn-primary" type="button">+ 방 만들기</button>
+              </div>
+              <div id="vb-room-list" class="vb-room-list">
+                <p class="small-muted">열린 방이 없어. 방을 만들어 상대를 기다려봐!</p>
+              </div>
+              <p class="small-muted mt8">※ 2명이 같은 서버에 접속해 방을 만들고 참가하면 실시간 1v1 대전이 시작돼. (승 +50 C / 패 +10 C, 같은 상대 하루 5판 보상)</p>
+            </div>
+
+            <!-- 대기 중 화면 -->
+            <div id="vb-waiting" class="panel center-box hide">
+              <p class="quiz-rule">상대 입장을 기다리는 중...</p>
+              <p id="vb-waiting-info" class="small-muted"></p>
+              <button id="btn-vb-cancel" class="px-btn btn-sub mt8" type="button">방 취소</button>
+            </div>
+
+            <!-- 배구 경기 화면 -->
+            <div id="vb-match" class="hide">
+              <div class="vb-scoreboard">
+                <div class="vb-side p1-col">
+                  <span id="vb-p1-name">P1</span>
+                  <strong id="vb-s1">0</strong>
+                </div>
+                <div class="vb-vs">15점 선승</div>
+                <div class="vb-side p2-col">
+                  <strong id="vb-s2">0</strong>
+                  <span id="vb-p2-name">P2</span>
+                </div>
+              </div>
+              <div class="vb-canvas-wrap">
+                <canvas id="vb-canvas" width="360" height="270"></canvas>
+              </div>
+              <div id="vb-daily-note" class="small-muted center mt4"></div>
+              <div id="vb-controls" class="vb-controls">
+                <div class="vb-dpad">
+                  <button class="px-btn vb-ctrl-btn" data-vb-key="left" type="button">◀</button>
+                  <button class="px-btn vb-ctrl-btn" data-vb-key="right" type="button">▶</button>
+                </div>
+                <div class="vb-actions">
+                  <button class="px-btn btn-accent vb-ctrl-btn" data-vb-key="jump" type="button">점프</button>
+                  <button class="px-btn btn-warn vb-ctrl-btn" data-vb-key="spike" type="button">스파이크</button>
+                </div>
+              </div>
+              <div class="vb-tip-box">💡 공중 <strong>스파이크</strong> = 강스매시! · 이동+<strong>스파이크</strong> = 다이브!<br><span class="small-muted">키보드: ←/→(A/D) · 점프 ↑/W/Space · 스파이크 Enter/Z</span></div>
+            </div>
+
+            <!-- 배구 결과 -->
+            <div id="vb-result" class="panel center-box hide">
+              <div id="vb-res-title" class="res-big">승리!</div>
+              <div id="vb-res-score" class="quiz-rule">15 : 10</div>
+              <div id="vb-res-cash" class="res-cash">+50 C</div>
+              <div id="vb-res-note" class="res-note"></div>
+              <button id="btn-vb-lobby-return" class="px-btn btn-primary mt8" type="button">대기실로 돌아가기</button>
+            </div>
+          </div>
+
+          <!-- 미니게임 3: 모의선물투자 (30초) -->
+          <div id="game-futures" class="sub-game hide">
+            <div class="sub-head">
+              <button id="btn-fut-back" class="px-btn btn-sm btn-sub" type="button">◀ 목록</button>
+              <span class="sub-title">모의선물투자 (30초)</span>
+              <span id="fut-timer" class="sub-badge">30초</span>
+            </div>
+
+            <!-- 캐쉬 0 차단 화면 -->
+            <div id="fut-zero-block" class="panel center-box hide">
+              <div class="res-big">캐쉬가 0이야!</div>
+              <p class="quiz-rule">캐쉬가 0일 때는 모의선물투자를 할 수 없어.<br>초성퀴즈로 캐쉬를 다시 벌어와!</p>
+              <button id="btn-fut-to-quiz" class="px-btn btn-primary" type="button">초성퀴즈 하러 가기</button>
+            </div>
+
+            <!-- 준비 화면 -->
+            <div id="fut-ready" class="panel center-box">
+              <p class="quiz-rule">바나나스닥1 기반 30초 나스닥 선물 단타!<br>시작 잔고 $10,000 · 30봉 × 1초</p>
+              <p class="quiz-rule-sub">종료 시 <strong>달러 손익 ÷ 10</strong>이 내 캐쉬에 그대로 반영돼.<br>(예: +$500 → +50 C, -$300 → -30 C · 최저 0 C)</p>
+              <button id="btn-fut-start" class="px-btn btn-warn" type="button">30초 단타 시작!</button>
+            </div>
+
+            <!-- 플레이 화면 -->
+            <div id="fut-play" class="hide">
+              <div id="fut-news" class="fut-news">📰 나스닥 개장 대기중...</div>
+              <div class="fut-hud">
+                <div>
+                  <div class="small-muted">모의 잔고</div>
+                  <div id="fut-bal" class="fut-bal">$10,000</div>
+                </div>
+                <div class="fut-hud-mid">
+                  <canvas id="fut-mascot" width="44" height="44"></canvas>
+                </div>
+                <div style="text-align:right">
+                  <div class="small-muted">현재 손익</div>
+                  <div id="fut-pnl" class="fut-pnl">$0 (0 C)</div>
+                </div>
+              </div>
+              <div class="fut-chart-wrap">
+                <canvas id="fut-chart" width="350" height="200"></canvas>
+                <div id="fut-price" class="fut-price">-</div>
+                <div id="fut-pos-badge" class="fut-pos-badge hide"></div>
+              </div>
+              <div class="fut-bets">
+                <button class="px-btn btn-sm fut-pct sel" data-pct="10" type="button">10%</button>
+                <button class="px-btn btn-sm fut-pct" data-pct="50" type="button">50%</button>
+                <button class="px-btn btn-sm fut-pct" data-pct="100" type="button">100%</button>
+                <button id="btn-fut-lev" class="px-btn btn-sm btn-sub" type="button">x10 OFF</button>
+              </div>
+              <div class="fut-actions">
+                <button id="btn-fut-long" class="px-btn btn-long" type="button">롱 (매수)</button>
+                <button id="btn-fut-close" class="px-btn btn-sub" type="button">청산</button>
+                <button id="btn-fut-short" class="px-btn btn-short" type="button">숏 (매도)</button>
+              </div>
+            </div>
+
+            <!-- 결과 화면 -->
+            <div id="fut-result" class="panel center-box hide">
+              <div class="res-big" id="fut-res-dollar">$0</div>
+              <div class="res-cash" id="fut-res-cash">0 C</div>
+              <div id="fut-res-note" class="res-note"></div>
+              <div class="row gap8 full mt8">
+                <button id="btn-fut-retry" class="px-btn btn-warn flex1" type="button">한 판 더</button>
+                <button class="px-btn btn-sub flex1 btn-back-hub" type="button">미니게임 목록</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- [탭 3] 랭킹 -->
+        <div id="view-ranking" class="view hide">
+          <h2 class="sec-title">🏆 사무실 랭킹</h2>
+          <div class="seg-tabs mb8">
+            <button id="rank-tab-cash" class="seg-btn active" type="button">누적 캐쉬</button>
+            <button id="rank-tab-quiz" class="seg-btn" type="button">초성퀴즈 최고기록</button>
+          </div>
+          <div id="ranking-list" class="panel rank-list"></div>
+        </div>
+
+        <!-- [탭 4] 자유게시판 -->
+        <div id="view-board" class="view hide">
+          <div class="row between mb8">
+            <h2 class="sec-title" style="margin:0">📋 자유게시판</h2>
+            <button id="btn-board-new" class="px-btn btn-sm btn-primary" type="button">+ 글쓰기</button>
+          </div>
+
+          <div id="board-list" class="board-list"></div>
+
+          <!-- 글쓰기 / 수정 폼 -->
+          <form id="form-board-edit" class="panel hide">
+            <div class="mini-title mb8" id="board-form-title">새 글 쓰기</div>
+            <input id="input-post-title" class="px-input mb8" type="text" maxlength="80" placeholder="제목">
+            <textarea id="input-post-body" class="px-input px-textarea mb8" maxlength="2000" placeholder="내용을 적어줘"></textarea>
+            <div class="row gap8">
+              <button id="btn-board-cancel" class="px-btn btn-sub flex1" type="button">취소</button>
+              <button class="px-btn btn-primary flex1" type="submit">저장</button>
+            </div>
+          </form>
+
+          <!-- 글 상세 & 댓글 -->
+          <div id="board-detail" class="panel hide">
+            <div class="row between mb8">
+              <button id="btn-board-back" class="px-btn btn-sm btn-sub" type="button">◀ 목록</button>
+              <div id="board-owner-btns" class="row gap6 hide">
+                <button id="btn-post-edit" class="px-btn btn-sm btn-accent" type="button">수정</button>
+                <button id="btn-post-del" class="px-btn btn-sm btn-danger" type="button">삭제</button>
+              </div>
+            </div>
+            <h3 id="detail-title" class="detail-title"></h3>
+            <div id="detail-meta" class="small-muted mb8"></div>
+            <div id="detail-body" class="detail-body"></div>
+            <hr class="px-hr">
+            <div class="mini-title mb6">댓글</div>
+            <div id="detail-comments" class="comments-list"></div>
+            <form id="form-comment" class="row gap6 mt8">
+              <input id="input-comment" class="px-input flex1" type="text" maxlength="500" placeholder="댓글 입력...">
+              <button class="px-btn btn-sm btn-primary" type="submit">등록</button>
+            </form>
+          </div>
+        </div>
+
+        <!-- [탭 5] 실시간 채팅 -->
+        <div id="view-chat" class="view hide">
+          <div class="row between mb6">
+            <h2 class="sec-title" style="margin:0">💬 사무실 단체 채팅</h2>
+            <span class="small-muted">전체 채팅 · 기록 유지</span>
+          </div>
+          <div id="chat-messages" class="panel chat-messages"></div>
+          <form id="form-chat" class="row gap6 mt8">
+            <input id="input-chat" class="px-input flex1" type="text" maxlength="300" placeholder="사무실에 한마디..." autocomplete="off">
+            <button class="px-btn btn-primary" type="submit">전송</button>
+          </form>
+        </div>
+      </main>
+
+      <!-- 하단 5개 메뉴 -->
+      <nav class="bottom-nav">
+        <button class="nav-btn active" data-tab="office" type="button"><span>🏢</span><span>사무소</span></button>
+        <button class="nav-btn" data-tab="games" type="button"><span>🎮</span><span>미니게임</span></button>
+        <button class="nav-btn" data-tab="ranking" type="button"><span>🏆</span><span>랭킹</span></button>
+        <button class="nav-btn" data-tab="board" type="button"><span>📋</span><span>게시판</span></button>
+        <button class="nav-btn" data-tab="chat" type="button"><span>💬</span><span>채팅</span></button>
+      </nav>
+    </section>
+
+    <!-- 내 로그인코드 모달 -->
+    <div id="modal-code" class="modal-backdrop hide">
+      <div class="panel modal-card">
+        <div class="mini-title mb8">🔑 내 로그인코드</div>
+        <div id="modal-code-val" class="code-val mono"></div>
+        <p class="small-muted mt6 mb8">다른 기기에서 이 코드를 입력하면 캐쉬와 기록이 이어져.</p>
+        <div class="row gap8">
+          <button id="btn-modal-copy" class="px-btn btn-accent flex1" type="button">복사</button>
+          <button id="btn-modal-logout" class="px-btn btn-danger flex1" type="button">계정 전환</button>
+        </div>
+        <button id="btn-modal-close" class="px-btn btn-sub full mt8" type="button">닫기</button>
+      </div>
+    </div>
+
+    <div id="toast" class="toast hide"></div>
+  </div>
+
+  <script src="nq-data.js"></script>
+  <script src="kospi-kosdaq.js"></script>
+  <script src="sfx.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
+  <script src="api.js"></script>
+  <script src="pixel-art.js"></script>
+  <script src="volleyball-gfx.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
