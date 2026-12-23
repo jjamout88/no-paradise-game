@@ -29,12 +29,12 @@ window.VolleyCpu = (function () {
     let x = b.x, y = b.y, vx = b.vx, vy = b.vy;
     for (let i = 0; i < (maxSteps || 240); i++) {
       vy += BALL_G; x += vx; y += vy;
-      if (x < B_RADIUS + 4) { x = B_RADIUS + 4; vx = Math.abs(vx) * 0.88; }
-      if (x > COURT_W - B_RADIUS - 4) { x = COURT_W - B_RADIUS - 4; vx = -Math.abs(vx) * 0.88; }
-      if (y < B_RADIUS + 4) { y = B_RADIUS + 4; vy = Math.abs(vy) * 0.82; }
+      if (x < B_RADIUS + 4) { x = B_RADIUS + 4; vx = Math.abs(vx) * 0.98; }
+      if (x > COURT_W - B_RADIUS - 4) { x = COURT_W - B_RADIUS - 4; vx = -Math.abs(vx) * 0.98; }
+      if (y < B_RADIUS + 4) { y = B_RADIUS + 4; vy = Math.abs(vy) * 0.96; }
       // 네트
       if (y + B_RADIUS > NET_TOP_Y && Math.abs(x - NET_X) < B_RADIUS + NET_HALF_W) {
-        if (y < NET_TOP_Y + 8 && vy > 0) { y = NET_TOP_Y - B_RADIUS; vy = -Math.abs(vy) * 0.78; }
+        if (y < NET_TOP_Y + 8 && vy > 0) { y = NET_TOP_Y - B_RADIUS; vy = -Math.abs(vy) * 0.94; }
         else { const s = x >= NET_X ? 1 : -1; x = NET_X + s * (B_RADIUS + NET_HALF_W + 0.5); vx = s * Math.max(2.6, Math.abs(vx) * 0.85); }
       }
       if (vy > 0 && y >= targetY) return x;
@@ -164,13 +164,13 @@ window.VolleyCpu = (function () {
     const b = st.ball;
     if (b.x < NET_X - 20) st.serveDone = true;
     b.vy += 0.25; b.x += b.vx; b.y += b.vy; b.spin += b.vx * 0.065;
-    if (b.x < B_RADIUS + 4) { b.x = B_RADIUS + 4; b.vx = Math.abs(b.vx) * 0.88; b.squashX = 0.93; b.squashY = 1.07; }
-    if (b.x > COURT_W - B_RADIUS - 4) { b.x = COURT_W - B_RADIUS - 4; b.vx = -Math.abs(b.vx) * 0.88; b.squashX = 0.93; b.squashY = 1.07; }
-    if (b.y < B_RADIUS + 4) { b.y = B_RADIUS + 4; b.vy = Math.abs(b.vy) * 0.82; b.squashX = 1.06; b.squashY = 0.94; }
+    if (b.x < B_RADIUS + 4) { b.x = B_RADIUS + 4; b.vx = Math.abs(b.vx) * 0.98; b.squashX = 0.93; b.squashY = 1.07; }
+    if (b.x > COURT_W - B_RADIUS - 4) { b.x = COURT_W - B_RADIUS - 4; b.vx = -Math.abs(b.vx) * 0.98; b.squashX = 0.93; b.squashY = 1.07; }
+    if (b.y < B_RADIUS + 4) { b.y = B_RADIUS + 4; b.vy = Math.abs(b.vy) * 0.96; b.squashX = 1.06; b.squashY = 0.94; }
     if (b.y + B_RADIUS > NET_TOP_Y) {
       const dxNet = b.x - NET_X;
       if (Math.abs(dxNet) < B_RADIUS + NET_HALF_W) {
-        if (b.y < NET_TOP_Y + 8 && b.vy > 0) { b.y = NET_TOP_Y - B_RADIUS; b.vy = -Math.abs(b.vy) * 0.78; }
+        if (b.y < NET_TOP_Y + 8 && b.vy > 0) { b.y = NET_TOP_Y - B_RADIUS; b.vy = -Math.abs(b.vy) * 0.94; }
         else { b.x = NET_X + (dxNet >= 0 ? 1 : -1) * (B_RADIUS + NET_HALF_W + 0.5); b.vx = (dxNet >= 0 ? 1 : -1) * Math.max(2.6, Math.abs(b.vx) * 0.84); }
         b.isSpiked = false; b.squashX = 0.92; b.squashY = 1.08;
         st.hitEvent = { type: 'net', x: NET_X, y: Math.max(NET_TOP_Y, b.y), tick: st.tick };
@@ -193,7 +193,7 @@ window.VolleyCpu = (function () {
           st.hitEvent = { type: 'spike', x: b.x, y: b.y, side, tick: st.tick };
         } else {
           b.vx = nx * 8.5 + p.vx * 0.45;
-          b.vy = Math.min(-9.6, ny * 10.0 - 2.4);
+          b.vy = Math.min(-12.2, ny * 12.4 - 3.0);
           b.hitTick = st.tick;
           b.lastHit = side; b.isSpiked = false; b.squashX = 1.06; b.squashY = 0.94;
           st.hitEvent = { type: 'normal', x: b.x, y: b.y, side, tick: st.tick };
