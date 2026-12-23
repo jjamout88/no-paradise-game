@@ -169,8 +169,10 @@
   function switchTab(tab) {
     // Leave volleyball match if switching away while waiting
     if (currentTab === 'games' && tab !== 'games') {
+      stopCpuMatch();
       stopFuturesLoop();
       stopQuizTimer();
+      stopScoreGames();
     }
     currentTab = tab;
     ['office', 'games', 'ranking', 'board', 'chat'].forEach((t) => {
@@ -260,16 +262,19 @@
   function openGamesHub() {
     stopQuizTimer();
     stopFuturesLoop();
+    stopScoreGames();
     $('games-hub').classList.remove('hide');
-    ['quiz', 'volleyball', 'futures'].forEach((g) => $('game-' + g).classList.add('hide'));
+    ['quiz', 'volleyball', 'futures', 'stack', 'newstaff'].forEach((g) => $('game-' + g).classList.add('hide'));
   }
 
   function openSubGame(name) {
     $('games-hub').classList.add('hide');
-    ['quiz', 'volleyball', 'futures'].forEach((g) => $('game-' + g).classList.toggle('hide', g !== name));
+    ['quiz', 'volleyball', 'futures', 'stack', 'newstaff'].forEach((g) => $('game-' + g).classList.toggle('hide', g !== name));
     if (name === 'quiz') initQuizScreen();
     if (name === 'volleyball') initVolleyballScreen();
     if (name === 'futures') initFuturesScreen();
+    if (name === 'stack') openStackScreen();
+    if (name === 'newstaff') openNewstaffScreen();
   }
 
   document.querySelectorAll('[data-open-game]').forEach((card) => {
@@ -478,7 +483,9 @@
   }
 
   function initVolleyballScreen() {
+    stopCpuMatch();
     stopVbRenderLoop();
+    $('btn-vb-lobby-return').textContent = '대기실로 돌아가기';
     $('vb-lobby').classList.remove('hide');
     $('vb-waiting').classList.add('hide');
     $('vb-match').classList.add('hide');
@@ -528,6 +535,7 @@
 
   $('btn-vb-back').addEventListener('click', () => {
     SFX.click();
+    if (cpu.on) stopCpuMatch();
     if (vbInRoom) {
       GameAPI.sendWs({ type: 'vb_leave' });
       vbInRoom = false;
@@ -541,6 +549,7 @@
   });
 
   function sendVbInput() {
+    if (cpu.on) return; // 컴퓨터 대전은 로컬 입력을 그대로 사용
     if (!vbInRoom || vbSide === 0) return;
     GameAPI.sendWs({ type: 'vb_input', ...vbInput });
   }
@@ -589,6 +598,97 @@
   });
 
   // =====================================================================
+  // 도트배구 컴퓨터 대전 (1인 모드) — 캐쉬 변동 없음
+  // =====================================================================
+  let cpuLevel = 'normal';
+  const cpu = { on: false, st: null, ai: null, timer: null, raf: null, lastScore: [0, 0] };
+
+  document.querySelectorAll('.vb-level').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      SFX.click();
+      cpuLevel = btn.dataset.level;
+      document.querySelectorAll('.vb-level').forEach((b) => b.classList.toggle('sel', b === btn));
+    });
+  });
+
+  function stopCpuMatch() {
+    if (!cpu.on) return;
+    cpu.on = false;
+    if (cpu.timer) { clearInterval(cpu.timer); cpu.timer = null; }
+    if (cpu.raf) { cancelAnimationFrame(cpu.raf); cpu.raf = null; }
+  }
+
+  function startCpuMatch() {
+    stopCpuMatch();
+    const myName = me ? me.nickname : '나';
+    vbSide = 1;
+    vbP1Name = myName;
+    vbP2Name = VolleyCpu.CPU_NAME;
+    vbInput = { left: false, right: false, jump: false, spike: false };
+    cpu.on = true;
+    cpu.st = VolleyCpu.createState(1);
+    cpu.st.cpuSpeed = VolleyCpu.LEVELS[cpuLevel].speed;
+    cpu.ai = new VolleyCpu.CpuAI(cpuLevel);
+    cpu.lastScore = [0, 0];
+    $('vb-p1-name').textContent = myName + ' (나)';
+    $('vb-p2-name').textContent = '🤖 ' + VolleyCpu.CPU_NAME;
+    $('vb-s1').textContent = '0';
+    $('vb-s2').textContent = '0';
+    $('vb-daily-note').textContent = '컴퓨터 대전 (' + VolleyCpu.LEVELS[cpuLevel].label + ') · 연습 경기라 캐쉬 변동 없음';
+    $('vb-controls').classList.remove('hide');
+    ['vb-lobby', 'vb-waiting', 'vb-result'].forEach((id) => $(id).classList.add('hide'));
+    $('vb-match').classList.remove('hide');
+    $('vb-status-badge').textContent = '컴퓨터 대전';
+    VolleyballGfx.resetEffects();
+    SFX.ok();
+
+    cpu.timer = setInterval(() => {
+      if (!cpu.on) return;
+      const st = cpu.st;
+      const winner = VolleyCpu.step(st, vbInput, cpu.ai.think(st), myName, VolleyCpu.CPU_NAME);
+      if (st.score1 !== cpu.lastScore[0] || st.score2 !== cpu.lastScore[1]) {
+        cpu.lastScore = [st.score1, st.score2];
+        SFX.score();
+      }
+      $('vb-s1').textContent = String(st.score1);
+      $('vb-s2').textContent = String(st.score2);
+      if (winner) finishCpuMatch(winner);
+    }, 33);
+
+    const loop = () => {
+      if (!cpu.on) { cpu.raf = null; return; }
+      VolleyballGfx.draw($('vb-canvas'), cpu.st, vbP1Name, vbP2Name, 1);
+      cpu.raf = requestAnimationFrame(loop);
+    };
+    cpu.raf = requestAnimationFrame(loop);
+  }
+
+  function finishCpuMatch(winner) {
+    const st = cpu.st;
+    // 마지막 승패 표정을 잠깐 보여준 뒤 결과 화면
+    st.pauseTicks = 40;
+    st.lastScorer = winner;
+    st.pointBanner = winner === 1 ? '승리!' : '컴퓨터 승리…';
+    if (cpu.timer) { clearInterval(cpu.timer); cpu.timer = null; }
+    setTimeout(() => {
+      const wasOn = cpu.on;
+      stopCpuMatch();
+      if (!wasOn) return;
+      $('vb-match').classList.add('hide');
+      $('vb-result').classList.remove('hide');
+      $('vb-status-badge').textContent = '종료';
+      $('vb-res-title').textContent = winner === 1 ? '🏆 승리!' : '아쉬운 패배';
+      $('vb-res-score').textContent = vbP1Name + ' ' + st.score1 + ' : ' + st.score2 + ' 🤖 ' + VolleyCpu.CPU_NAME;
+      $('vb-res-cash').textContent = '+0 C';
+      $('vb-res-note').textContent = '컴퓨터 대전은 연습 경기라 캐쉬가 변하지 않아.';
+      $('btn-vb-lobby-return').textContent = '다시 / 대기실로';
+      if (winner === 1) SFX.ok(); else SFX.no();
+    }, 1300);
+  }
+
+  $('btn-vb-cpu').addEventListener('click', () => { SFX.click(); startCpuMatch(); });
+
+  // =====================================================================
   // MINI-GAME 3: 모의선물투자 (바나나스닥1 기반, 30초 = 30봉 × 1초)
   // =====================================================================
   const FUT_CANDLES = 30;
@@ -610,7 +710,9 @@
     path: [],
     cur: null,
     price: 0,
-    bal: 10000,
+    bal: 0,
+    startCash: 0,
+    feesPaid: 0,
     pct: 10,
     lev: false,
     pos: null,
@@ -618,6 +720,221 @@
     trades: 0,
     mood: 'idle',
   };
+
+  // ---- 모의선물 효과 (바나나스닥1 스타일: 외침, 플래시, 흔들림, 코인, 파티클, 마진콜, 청산선) ----
+  const FX = { parts: [], coins: [], shake: 0, frame: 0, combo: 0, danger: false, prevPrice: 0, mutT: 0, critter: null, liqT: 0, stampT: 0, whale: 0, whaleCd: 0 };
+  const FX_PAL = { Y: '#f7e26b', y: '#ffcd75', w: '#f4f4f4', r: '#e43b44', p: '#ff8fa3', B: '#41a6f6', b: '#3b5dc9', c: '#73eff7', g: '#38b764', G: '#7a8aa8', d: '#4a5578', o: '#ef7d57', P: '#c77dff' };
+  const fxPick = (a) => a[Math.floor(Math.random() * a.length)];
+  const LONG_SAY = ['풀매수 드가자!!', '만스닥은 의심하는 자를 데리고 가지 않는다', '여기서 롱 때린다 ㄱㄱ', '인생 한방 몰빵이다'];
+  const SHORT_SAY = ['숏 갈긴다!!', '꼬라박아라 제발 줴줴이 만들지 말고', '풀숏 때렸다.. 가보자고'];
+  const WIN_SAY = ['익절!', '본청 완료 ㅋㅋ', '해선 개쉽네~', '짧게 먹고 뺀다 ㅅㄱ'];
+  const LOSE_SAY = ['줴줴이야~~ 손절', '나가자마자 반대로 꼬라박네 줴줴이', '들어가자마자 쳐물렷네..', '버텼으면 수익인데.. 줴줴이야'];
+  const MC_SAY = ['마진콜?? 줴줴이야??', '반대매매 뜨기 직전이다 ㄷㄷ', '계좌에 조금만 더 있었어도..'];
+  const LIQ_SAY = ['줴줴이야~~~~~~~ 깡통', '깡통 찼다... 이제 퇴학합니다', '꿈꾸던 어른이 되었나요', '다들 잘 계세요 퇴학합니다'];
+  const MUTTER = ['존버는 승리한다?', '방향만 맞으면 된다', '이번엔 반대로 가지 마라', '안되는 날은 쉬는게 진리다', '잃을수록 레버리지 키우면 망한다', '이번판만 따고 끊는다'];
+  // 실제 캐쉬로 거래: 잔고 = 내 캐쉬, 끝나면 1:1 반영
+  const FUT_PV_RATE = 0.004;    // 1포인트당 손익 = 베팅액 × 0.004 × 레버리지 (시뮬레이션으로 정한 값)
+  const FUT_LIQ_FRAC = 0.92;    // 평가손실이 베팅액의 92%면 강제청산
+  const FUT_MIN_BET = 10;       // 최소 베팅 10 C (잔고가 10 C 미만이면 남은 잔고 전부)
+  const fmtC = (v) => Math.round(v).toLocaleString() + ' C';
+  const fmtCash = (v) => (v < 0 ? '-' : '+') + Math.abs(Math.round(v)).toLocaleString() + ' C';
+  const fmtFee = (v) => (Math.round(v * 100) / 100).toLocaleString() + ' C';
+  // 지금 잔고로 걸 수 있는 최소 베팅액
+  function futMinBet() { return Math.min(FUT_MIN_BET, fut.bal); }
+  // 수수료까지 내고 진입할 수 있는지 (100% 베팅 계산이 1 C 이상 나오는지)
+  function futCanTrade() { return fut.bal > 0 && Math.floor(((fut.bal - 4) / 1.001) * 100) / 100 >= 1; }
+
+  function fxBurst(x, y, n, cols, sp = 2, life = 40, g = 0.08, sz = 1) {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * 6.283, v = Math.random() * sp + 0.3;
+      FX.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - sp * 0.4, l: life * (0.6 + Math.random() * 0.6), c: FX_PAL[cols[i % cols.length]] || '#fff', g, s: sz + (Math.random() < 0.3 ? 1 : 0) });
+    }
+  }
+  function fxCoinRain(n) {
+    const fh = $('fut-fx').height;
+    for (let i = 0; i < n; i++) FX.coins.push({ x: 40 + Math.random() * ($('fut-fx').width - 80), y: fh + 10, vx: (Math.random() - 0.5) * 2, vy: -2 - Math.random() * 2, l: 80, f: Math.random() * 3 });
+  }
+  function fxShake(level) {
+    const el = $('fut-play');
+    el.classList.remove('shake-s', 'shake-l');
+    void el.offsetWidth;
+    el.classList.add(level === 'l' ? 'shake-l' : 'shake-s');
+  }
+  function fxFlash(k) {
+    const f = $('fut-flash');
+    f.className = 'fut-fx-layer f' + k;
+    clearTimeout(fxFlash._t);
+    fxFlash._t = setTimeout(() => { f.className = 'fut-fx-layer'; }, 200);
+  }
+  // 한 줄에 안 들어가는 대사는 가운데 가까운 띄어쓰기에서 두 줄로 접는다
+  function fxWrapTwo(e, t, maxW) {
+    e.style.whiteSpace = 'nowrap';
+    if (!t.includes(' ') || e.scrollWidth <= maxW) return;
+    const words = t.split(' ');
+    let best = 1, bestDiff = Infinity;
+    for (let i = 1; i < words.length; i++) {
+      const diff = Math.abs(words.slice(0, i).join(' ').length - words.slice(i).join(' ').length);
+      if (diff < bestDiff) { bestDiff = diff; best = i; }
+    }
+    e.textContent = '';
+    e.append(words.slice(0, best).join(' '), document.createElement('br'), words.slice(best).join(' '));
+    e.style.whiteSpace = 'normal';
+  }
+  function fxSay(t, cls = 'Y', big = true) {
+    const fc = $('fut-fx');
+    const e = $('fut-shout');
+    e.textContent = t;
+    e.className = 'fut-shout';
+    e.style.fontSize = (t.length > 8 ? 26 : t.length > 5 ? 34 : 42) + 'px';
+    fxWrapTwo(e, t, e.clientWidth - 16);
+    void e.offsetWidth;
+    e.className = 'fut-shout go ' + cls;
+    if (big) { fxShake('s'); fxBurst(fc.width / 2, fc.height * 0.4, 40, cls === 'S' ? ['B', 'b', 'c', 'w'] : cls === 'L' ? ['r', 'p', 'Y', 'w'] : ['Y', 'w', 'P', 'o'], 4, 35, 0.05, 2); }
+  }
+  function fxFloat(t, win) {
+    const e = document.createElement('div');
+    e.className = 'fut-ftxt ' + (win ? 'win' : 'lose');
+    e.textContent = t;
+    $('fut-play').appendChild(e);
+    setTimeout(() => e.remove(), 1200);
+  }
+  function fxMutter(t, ms = 1800) {
+    const e = $('fut-mut');
+    if (!e) return;
+    e.textContent = t;
+    e.classList.remove('hide');
+    fxWrapTwo(e, t, 210);
+    clearTimeout(fxMutter._t);
+    fxMutter._t = setTimeout(() => e.classList.add('hide'), ms);
+  }
+  function fxDangerOff(force) {
+    // 마진콜 직후 바로 청산돼도 '마진콜!!' 글자는 최소 1.1초는 보이게
+    if (!force && FX.mcUntil && performance.now() < FX.mcUntil) {
+      clearTimeout(fxDangerOff._t);
+      fxDangerOff._t = setTimeout(() => fxDangerOff(true), FX.mcUntil - performance.now());
+      FX.danger = false;
+      $('fut-play').classList.remove('mc');
+      return;
+    }
+    FX.mcUntil = 0;
+    FX.danger = false;
+    $('fut-danger').className = 'fut-danger';
+    $('fut-play').classList.remove('mc');
+  }
+  function fxReset() {
+    FX.parts = []; FX.coins = []; FX.frame = 0; FX.combo = 0; FX.danger = false; FX.prevPrice = 0; FX.mutT = 180; FX.critter = null; FX.stampT = 0; FX.whale = 0; FX.whaleCd = 0; FX.mcUntil = 0;
+    $('fut-shout').className = 'fut-shout';
+    $('fut-combo').style.display = 'none';
+    $('fut-liqstamp').classList.add('hide');
+    $('fut-liqline').classList.add('hide');
+    fxDangerOff(true);
+    document.querySelectorAll('.fut-ftxt').forEach((e) => e.remove());
+  }
+
+  // 바나나스닥1 도트 스프라이트 (황소/곰/고래). 외곽선은 검정 대신 같은 색 계열의 어두운 색.
+  const FX_SPR_PAL = { k: '#3d250f', w: '#f4f4f4', b: '#3b5dc9', B: '#41a6f6', c: '#73eff7', N: '#8a5a2b', G: '#566c86', P: '#ff9ec4', d: '#333c57' };
+  const FX_SPR = {
+    bull: [['k.......k...', '.kNNNNNNk...', '.NwNNNNwN...', 'NNNNNNNNNN..', 'NNNNNNNNNNNN', '.NNNNNNNNNNN', '.N.N...N.N..', '.k.k...k.k..'],
+           ['k.......k...', '.kNNNNNNk...', '.NwNNNNwN...', 'NNNNNNNNNN..', 'NNNNNNNNNNNN', '.NNNNNNNNNNN', 'N..N...N..N.', 'k..k...k..k.']],
+    bear: [['.dd....dd...', '.dGGGGGGd...', 'GGkGGGGkGG..', 'GGGGPPGGGG..', '.GGGGGGGGGGG', '.GGGGGGGGGGG', '.G.G...G.G..', '.d.d...d.d..'],
+           ['.dd....dd...', '.dGGGGGGd...', 'GGkGGGGkGG..', 'GGGGPPGGGG..', '.GGGGGGGGGGG', '.GGGGGGGGGGG', 'G..G...G..G.', 'd..d...d..d.']],
+    whale: [['.....bbbbbb.......', '...bbbbbbbbbb....b', '..bbbwkbbbbbbb..bb', '.bbbbbbbbbbbbbbbb.', 'bbbbbbbbbbbbbbbbb.', '.cccccccccccbbbbbb', '..cccccccccbb...bb', '....ccccc.........']],
+  };
+  function fxSprite(ctx, rows, x, y, sc, flip) {
+    const w = rows[0].length;
+    for (let j = 0; j < rows.length; j++) for (let i = 0; i < w; i++) {
+      const k = rows[j][i];
+      if (k === '.') continue;
+      ctx.fillStyle = FX_SPR_PAL[k] || '#f4f4f4';
+      ctx.fillRect(Math.round(x) + (flip ? w - 1 - i : i) * sc, Math.round(y) + j * sc, sc, sc);
+    }
+  }
+
+  // 차트 크기: 롱/청산/숏 버튼 아래 빈 공간을 채우되 버튼과 아래 탭바는 스크롤 없이 보이게.
+  // 캔버스 내부 해상도를 화면 픽셀과 1:1로 맞춰서 도트가 흐려지지 않게 함.
+  function fitFuturesChart() {
+    const play = $('fut-play');
+    if (!play || play.classList.contains('hide')) return;
+    const cv = $('fut-chart'), fx = $('fut-fx');
+    const wrap = cv.parentElement;
+    const actions = document.querySelector('#fut-play .fut-actions');
+    const nav = document.querySelector('.bottom-nav');
+    cv.style.height = '';
+    const baseH = cv.getBoundingClientRect().width * 200 / 350; // 기본 350x200 비율 높이
+    const navTop = nav ? nav.getBoundingClientRect().top : 0;
+    const limit = navTop > 0 ? Math.min(navTop, window.innerHeight) : window.innerHeight;
+    const gap = limit - actions.getBoundingClientRect().bottom - 14;
+    let target = Math.round(Math.max(baseH, Math.min(baseH + gap, baseH * 2.4)));
+    cv.style.height = target + 'px';
+    // 실제로 버튼 아래가 탭바에 닿으면 그만큼 다시 줄임
+    const over = actions.getBoundingClientRect().bottom - (limit - 10);
+    if (over > 0) target = Math.round(Math.max(baseH, target - over));
+    const w = Math.round(cv.getBoundingClientRect().width);
+    cv.style.height = target + 'px';
+    if (cv.width !== w || cv.height !== target) {
+      cv.width = w; cv.height = target;
+      fx.width = w; fx.height = target;
+      wrap.style.height = '';
+    }
+  }
+  window.addEventListener('resize', () => { if (fut.running) fitFuturesChart(); });
+
+  function drawFuturesFx() {
+    const cv = $('fut-fx');
+    if (!cv) return;
+    const ctx = cv.getContext('2d');
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    FX.frame++;
+    // 고래형님: 오른쪽에서 왼쪽으로 헤엄치며 물줄기
+    if (FX.whale > 0) {
+      const w = FX.whale;
+      const wx = cv.width + 10 - w * 1.9, wy = Math.round(cv.height * 0.35) + (Math.sin(w / 8) > 0 ? 0 : 1);
+      fxSprite(ctx, FX_SPR.whale[0], wx, wy, 3, false);
+      if ((w / 6 | 0) % 3 !== 2) {
+        ctx.fillStyle = '#8fd3ff';
+        for (let i = 0; i < 4; i++) { const h = 4 + ((w + i * 3) % 8); ctx.fillRect(Math.round(wx) + 12 + i * 4 - 6, Math.round(wy) - h * 2, 2, (h - 1) * 2); }
+        ctx.fillRect(Math.round(wx) + 4, Math.round(wy) - 20 - (w % 4) * 2, 4, 2);
+        ctx.fillRect(Math.round(wx) + 24, Math.round(wy) - 20 - ((w + 2) % 4) * 2, 4, 2);
+      }
+      FX.whale++;
+      if (wx < -50) FX.whale = 0;
+    }
+    // 급등/급락 때 지나가는 황소/곰 (다리 두 프레임 + 먼지)
+    if (FX.critter) {
+      const c = FX.critter;
+      const bull = c.t === 'bull';
+      c.x += bull ? 2.2 : -2.2;
+      c.f++;
+      const fr = (c.f / 5 | 0) % 2;
+      fxSprite(ctx, FX_SPR[c.t][fr], c.x, cv.height - 44, 3, !bull);
+      if (c.f % 4 === 0) FX.parts.push({ x: c.x + (bull ? 0 : 24), y: cv.height - 20, vx: bull ? -0.6 : 0.6, vy: -0.3, l: 15, c: '#7a8aa8', g: 0, s: 1 });
+      if (c.x < -40 || c.x > cv.width + 40) FX.critter = null;
+    }
+    // 3콤보 이상이면 콤보 글자 주변에서 불꽃
+    if (FX.combo >= 3 && FX.frame % 3 === 0 && $('fut-combo').style.display === 'block') {
+      FX.parts.push({ x: cv.width / 2 + (Math.random() - 0.5) * 90, y: cv.height * 0.75, vx: (Math.random() - 0.5) * 0.6, vy: -0.8 - Math.random(), l: 25, c: ['#ef7d57', '#f7e26b', '#e43b44'][Math.floor(Math.random() * 3)], g: -0.01, s: 1 });
+    }
+    for (let i = FX.parts.length - 1; i >= 0; i--) {
+      const p = FX.parts[i];
+      p.x += p.vx; p.y += p.vy; p.vy += p.g; p.l--;
+      if (p.l <= 0) { FX.parts.splice(i, 1); continue; }
+      ctx.globalAlpha = Math.min(1, p.l / 14);
+      ctx.fillStyle = p.c;
+      ctx.fillRect(Math.round(p.x), Math.round(p.y), p.s * 2, p.s * 2);
+    }
+    ctx.globalAlpha = 1;
+    for (let i = FX.coins.length - 1; i >= 0; i--) {
+      const c = FX.coins[i];
+      c.x += c.vx; c.y += c.vy; c.vy += 0.12; c.l--; c.f += 0.2;
+      if (c.l <= 0 || c.y > cv.height + 10) { FX.coins.splice(i, 1); continue; }
+      const w = [8, 5, 2, 5][Math.floor(c.f) % 4];
+      ctx.fillStyle = '#9e7418';
+      ctx.fillRect(Math.round(c.x - w / 2) - 1, Math.round(c.y) - 1, w + 2, 10);
+      ctx.fillStyle = '#f7e26b';
+      ctx.fillRect(Math.round(c.x - w / 2), Math.round(c.y), w, 8);
+    }
+  }
+
 
   function stopFuturesLoop() {
     fut.running = false;
@@ -679,18 +996,26 @@
       if (fut.pos.dir === dir) return;
       futClose('flip');
     }
-    const bet = fut.pct >= 100
+    let bet = fut.pct >= 100
       ? Math.floor(((fut.bal - 4) / 1.001) * 100) / 100
       : Math.floor((fut.bal * fut.pct) / 100);
-    if (bet < 50) {
-      showToast('모의 잔고가 부족해!');
+    // 비율로 계산한 베팅이 최소 베팅보다 작으면 최소 베팅(10 C, 잔고가 그보다 적으면 잔고 전부)으로 올림
+    const minBet = futMinBet();
+    if (bet < minBet) bet = Math.min(minBet, Math.floor(((fut.bal - 4) / 1.001) * 100) / 100);
+    if (bet < 1 || bet <= 0) {
+      showToast('캐쉬가 부족해서 진입할 수 없어!');
       return;
     }
     const f = futFee(bet);
     fut.bal = Math.max(0, fut.bal - f);
-    fut.pos = { dir, px: fut.price, bet, pv: (Math.sqrt(bet) / 3) * (fut.lev ? 10 : 1) };
+    fut.feesPaid += f;
+    fut.pos = { dir, px: fut.price, bet, pv: bet * FUT_PV_RATE * (fut.lev ? 10 : 1) };
     fut.arrows.push({ i: fut.i, p: fut.price, d: dir });
     SFX.trade();
+    const fw = $('fut-fx').width;
+    const bx = dir > 0 ? fw * 0.23 : fw * 0.77;
+    fxBurst(bx, $('fut-fx').height - 30, 14, dir > 0 ? ['r', 'p', 'Y', 'w'] : ['B', 'b', 'c', 'w'], 1.8, 25);
+    if (dir > 0) fxSay(fxPick(LONG_SAY), 'L'); else fxSay(fxPick(SHORT_SAY), 'S');
   }
 
   function futClose(why) {
@@ -698,13 +1023,50 @@
     const raw = futUpnl();
     const p = why === 'liq' ? Math.max(raw, -fut.pos.bet) : raw;
     const cf = futFee(fut.pos.bet);
+    fut.feesPaid += cf;
     fut.bal = Math.max(0, Math.round((fut.bal + p - cf) * 100) / 100);
     fut.trades++;
+    const betWas = fut.pos.bet;
     fut.pos = null;
     fut.mood = p >= 0 ? 'up' : 'dn';
-    if (p >= 0) SFX.ok(); else SFX.no();
-    if (why === 'liq') showToast('강제 청산!');
-    if (fut.bal < 50 && why !== 'eod') {
+    fxDangerOff();
+    $('fut-liqline').classList.add('hide');
+    if (why === 'liq') {
+      FX.mcUntil = 0;
+      fxDangerOff(true); // 강제청산 도장이 '마진콜!!' 글자에 가려지지 않게
+      FX.combo = 0;
+      fxShake('l');
+      fxFlash('liq');
+      fxBurst($('fut-fx').width / 2, $('fut-fx').height * 0.5, 80, ['r', 'G', 'd', 'p', 'o'], 3.5, 60, 0.12, 2);
+      if (SFX.futLiq) SFX.futLiq();
+      $('fut-liqstamp').classList.remove('hide');
+      setTimeout(() => $('fut-liqstamp').classList.add('hide'), 1800);
+      setTimeout(() => fxMutter(fxPick(LIQ_SAY), 2200), 600);
+    } else if (p > 0) {
+      FX.combo++;
+      const big = p > betWas * 0.3;
+      fxFlash('pos');
+      fxBurst($('fut-fx').width / 2, $('fut-fx').height * 0.5, Math.min(110, 20 + p / 5 | 0), ['Y', 'g', 'B', 'P', 'w', 'p'], 2.5 + Math.min(3, p / 200), 50);
+      if (big) { if (SFX.coin) SFX.coin(); fxCoinRain(Math.min(25, 5 + p / 40 | 0)); } else if (SFX.futWin) SFX.futWin();
+      if (FX.combo >= 2) {
+        const cb = $('fut-combo');
+        cb.textContent = FX.combo + ' COMBO 🔥';
+        cb.style.display = 'block';
+        clearTimeout(futClose._ct);
+        futClose._ct = setTimeout(() => { cb.style.display = 'none'; }, 1500);
+      }
+    } else {
+      FX.combo = 0;
+      fxShake('s');
+      fxFlash('neg');
+      fxBurst($('fut-fx').width / 2, $('fut-fx').height * 0.5, 10, ['G', 'd'], 1, 30);
+      if (SFX.futLose) SFX.futLose();
+    }
+    fxFloat(fmtCash(p), p >= 0);
+    if (why === 'manual' || why === 'flip') {
+      if (p > 0) fxSay(fxPick(WIN_SAY), 'Y'); else fxSay(fxPick(LOSE_SAY), 'S', false);
+    }
+    if (why !== 'eod' && !futCanTrade()) {
       endFuturesRound();
     }
   }
@@ -733,7 +1095,9 @@
         path: mkTickPath(slice[0]),
         cur: [slice[0][0], slice[0][0], slice[0][0], slice[0][0], slice[0][4] || 1000],
         price: slice[0][0],
-        bal: 10000,
+        bal: Math.max(0, Number(startRes && startRes.cash != null ? startRes.cash : me.cash) || 0),
+        startCash: Math.max(0, Number(startRes && startRes.cash != null ? startRes.cash : me.cash) || 0),
+        feesPaid: 0,
         pct: 10,
         lev: false,
         pos: null,
@@ -751,6 +1115,9 @@
       $('fut-result').classList.add('hide');
       $('fut-zero-block').classList.add('hide');
       $('fut-play').classList.remove('hide');
+      fitFuturesChart();
+      fxReset();
+      if (SFX.bell) SFX.bell();
 
       const loop = (ts) => {
         if (!fut.running) return;
@@ -758,6 +1125,7 @@
         fut.lastTs = ts;
         stepFutures(dt);
         drawFuturesChart();
+        drawFuturesFx();
         updateFuturesHud();
         if (fut.running) fut.rafId = requestAnimationFrame(loop);
       };
@@ -772,13 +1140,42 @@
     fut.t += dt;
     const k = Math.min(fut.path.length - 1, Math.floor((fut.t / FUT_CANDLE_MS) * (fut.path.length - 1)));
     const p = fut.path[k];
+    if (FX.prevPrice && p !== FX.prevPrice) {
+      const pe = $('fut-price');
+      pe.classList.remove('tick-up', 'tick-dn');
+      void pe.offsetWidth;
+      pe.classList.add(p > FX.prevPrice ? 'tick-up' : 'tick-dn');
+    }
+    FX.prevPrice = p;
     fut.price = p;
+    if (--FX.mutT <= 0) { fxMutter(fxPick(MUTTER)); FX.mutT = 260 + Math.random() * 160 | 0; }
     fut.cur[3] = p;
     if (p > fut.cur[1]) fut.cur[1] = p;
     if (p < fut.cur[2]) fut.cur[2] = p;
 
-    if (fut.pos && futUpnl() <= -fut.pos.bet * 0.92) {
-      futClose('liq');
+    if (fut.pos) {
+      const up = futUpnl();
+      const r = -up / fut.pos.bet;
+      $('fut-play').classList.toggle('mc', r >= 0.75);
+      if (r >= 0.75 && !FX.danger) {
+        FX.danger = true;
+        fxMutter(fxPick(MC_SAY), 2000);
+        $('fut-shout').className = 'fut-shout';
+        const m = $('fut-danger');
+        m.className = 'fut-danger';
+        void m.offsetWidth;
+        m.className = 'fut-danger slam';
+        FX.mcUntil = performance.now() + 1100;
+        fxShake('l');
+        if (SFX.futMc) SFX.futMc();
+        clearTimeout(stepFutures._mt);
+        stepFutures._mt = setTimeout(() => { if (FX.danger) m.className = 'fut-danger ling'; }, 1400);
+      } else if (r < 0.6 && FX.danger) {
+        fxDangerOff();
+      }
+      if (futUpnl() <= -fut.pos.bet * FUT_LIQ_FRAC) futClose('liq');
+    } else if (FX.danger) {
+      fxDangerOff();
     }
 
     if (fut.t >= FUT_CANDLE_MS) {
@@ -787,6 +1184,30 @@
       if (fut.i >= fut.candles.length) {
         endFuturesRound();
         return;
+      }
+      const prevC = fut.candles[fut.i - 1];
+      // 거래량 폭발 = 고래
+      {
+        const v = prevC[4] || 0;
+        const pr = fut.candles.slice(Math.max(0, fut.i - 11), fut.i - 1);
+        const av = pr.reduce((a, x) => a + (x[4] || 0), 0) / (pr.length || 1);
+        FX.whaleCd = (FX.whaleCd || 0) - 1;
+        if (pr.length >= 5 && v > av * 2.2) {
+          fxMutter('🐋 고래형님 떴다 ㅋㅋㅋ', 1800);
+          $('fut-news').textContent = '🚨 🐋 고래형님 떴다 ㅋㅋㅋ 거래량 폭발';
+          $('fut-news').classList.add('hot');
+          setTimeout(() => $('fut-news').classList.remove('hot'), 2500);
+          if (SFX.futWhale) SFX.futWhale();
+          if (!(FX.whaleCd > 0)) { FX.whale = 1; FX.whaleCd = 12; }
+        }
+      }
+      // 큰 움직임이면 황소/곰이 차트를 지나감
+      {
+        const mv = fut.candles[fut.i] ? fut.candles[fut.i][3] - prevC[3] : 0; // 원작처럼 다음 봉 방향
+        const avg = Math.abs(prevC[1] - prevC[2]);
+        if (!FX.critter && Math.abs(mv) > Math.max(12, avg * 1.2)) {
+          FX.critter = { t: mv > 0 ? 'bull' : 'bear', x: mv > 0 ? -30 : 380, f: 0 };
+        }
       }
       const nextC = fut.candles[fut.i];
       fut.cur = [nextC[0], nextC[0], nextC[0], nextC[0], nextC[4] || 1000];
@@ -826,7 +1247,7 @@
       ctx.fillRect(0, Math.round((H * g) / 4), W, 1);
     }
 
-    const bw = 10;
+    const bw = Math.max(6, Math.floor((W - 26) / FUT_CANDLES));
     const startX = 12;
     vis.forEach((c, idx) => {
       const x = startX + idx * bw;
@@ -838,10 +1259,20 @@
       const bh = Math.max(2, Math.abs(mapY(c[0]) - mapY(c[3])));
       ctx.fillRect(x + 1, top, 6, bh);
       // 거래량 바
-      const vh = Math.round(((c[4] || 0) / vm) * 18);
+      const vh = Math.round(((c[4] || 0) / vm) * Math.round(H * 0.09));
       ctx.globalAlpha = 0.45;
       ctx.fillRect(x + 1, H - vh, 6, vh);
       ctx.globalAlpha = 1;
+    });
+
+    // 진입 화살표
+    fut.arrows.forEach((a) => {
+      const j = a.i;
+      const X = startX + j * bw;
+      ctx.fillStyle = a.d > 0 ? '#ff6b6b' : '#6bb0ff';
+      const Y = mapY(a.p);
+      if (a.d > 0) { ctx.fillRect(X + 3, Y + 4, 2, 2); ctx.fillRect(X + 1, Y + 6, 6, 2); ctx.fillRect(X - 1, Y + 8, 10, 2); }
+      else { ctx.fillRect(X - 1, Y - 10, 10, 2); ctx.fillRect(X + 1, Y - 8, 6, 2); ctx.fillRect(X + 3, Y - 6, 2, 2); }
     });
 
     // 진입가 점선
@@ -850,35 +1281,66 @@
       ctx.fillStyle = '#f7d560';
       for (let x = 0; x < W; x += 8) ctx.fillRect(x, py, 4, 2);
     }
+
+    // 현재가 마커 (오른쪽 끝)
+    {
+      const Y = mapY(fut.price);
+      const up = fut.cur && fut.cur[3] >= fut.cur[0];
+      ctx.fillStyle = up ? '#e43b44' : '#3b7dd8';
+      ctx.fillRect(W - 14, Y - 4, 14, 8);
+      ctx.fillStyle = '#fff8e6';
+      ctx.fillRect(W - 12, Y - 1, 10, 2);
+      ctx.globalAlpha = 0.35;
+      ctx.fillStyle = up ? '#e43b44' : '#3b7dd8';
+      for (let x = 0; x < W - 14; x += 6) ctx.fillRect(x, Y, 3, 1);
+      ctx.globalAlpha = 1;
+    }
+
+    // 강제청산 가격선 (깜빡임)
+    const LL = $('fut-liqline');
+    if (fut.pos) {
+      const lp = fut.pos.px - fut.pos.dir * fut.pos.bet * FUT_LIQ_FRAC / fut.pos.pv;
+      let Y = mapY(lp);
+      let ar = '';
+      if (Y < 2) { Y = 2; ar = '▲ '; }
+      if (Y > H - 4) { Y = H - 4; ar = '▼ '; }
+      const dist = Math.abs(fut.price - lp) / (fut.pos.bet * FUT_LIQ_FRAC / fut.pos.pv);
+      const per = Math.max(4, Math.round(dist * 40));
+      LL.classList.remove('hide');
+      LL.style.top = (Y / H * 100) + '%';
+      LL.style.opacity = (FX.frame % per) < per * 0.6 ? 1 : 0.5;
+      $('fut-liqlbl').textContent = ar + '강제청산가격 ' + Math.round(lp).toLocaleString();
+    } else {
+      LL.classList.add('hide');
+    }
   }
 
   function updateFuturesHud() {
     const leftSec = Math.max(0, FUT_CANDLES - fut.i - (fut.t / FUT_CANDLE_MS));
     $('fut-timer').textContent = Math.ceil(leftSec) + '초';
     const eq = fut.bal + (fut.pos ? Math.max(futUpnl(), -fut.pos.bet) : 0);
-    const dollarPnl = Math.round(eq - 10000);
-    const cashEst = Math.round(dollarPnl / 10);
+    const cashPnl = Math.round(eq - fut.startCash);
 
-    $('fut-bal').textContent = '$' + Math.round(eq).toLocaleString();
+    $('fut-bal').textContent = fmtC(eq);
     const pnlEl = $('fut-pnl');
-    pnlEl.textContent = (dollarPnl >= 0 ? '+$' : '-$') + Math.abs(dollarPnl).toLocaleString() +
-      ' (' + (cashEst >= 0 ? '+' : '') + cashEst + ' C)';
-    pnlEl.className = 'fut-pnl ' + (dollarPnl > 0 ? 'up-txt' : dollarPnl < 0 ? 'dn-txt' : '');
+    pnlEl.textContent = fmtCash(cashPnl);
+    pnlEl.className = 'fut-pnl ' + (cashPnl > 0 ? 'up-txt' : cashPnl < 0 ? 'dn-txt' : '');
 
     const prEl = $('fut-price');
     prEl.textContent = fut.price.toFixed(1);
     const up = fut.cur && fut.cur[3] >= fut.cur[0];
-    prEl.className = 'fut-price ' + (up ? 'up-txt' : 'dn-txt');
+    const tick = prEl.classList.contains('tick-up') ? ' tick-up' : prEl.classList.contains('tick-dn') ? ' tick-dn' : '';
+    prEl.className = 'fut-price ' + (up ? 'up-txt' : 'dn-txt') + tick;
 
     const badge = $('fut-pos-badge');
     if (fut.pos) {
       badge.classList.remove('hide');
-      badge.textContent = (fut.pos.dir > 0 ? '롱 ' : '숏 ') + (fut.lev ? 'x10 ' : '') + '$' + Math.round(fut.pos.bet);
+      badge.textContent = (fut.pos.dir > 0 ? '롱 ' : '숏 ') + (fut.lev ? 'x10 ' : '') + Math.round(fut.pos.bet) + ' C';
     } else {
       badge.classList.add('hide');
     }
 
-    const mood = dollarPnl > 100 ? 'up' : dollarPnl < -100 ? 'dn' : fut.mood;
+    const mood = cashPnl > fut.startCash * 0.1 ? 'up' : cashPnl < -fut.startCash * 0.1 ? 'dn' : fut.mood;
     PixelArt.drawFuturesMascot($('fut-mascot'), mood);
   }
 
@@ -886,23 +1348,27 @@
     if (!fut.running) return;
     if (fut.pos) futClose('eod');
     stopFuturesLoop();
-    const dollarPnl = Math.round(fut.bal - 10000);
+    fxDangerOff(true);
+    if (SFX.bell) SFX.bell();
+    const cashPnl = Math.round((fut.bal - fut.startCash) * 100) / 100;
     $('fut-play').classList.add('hide');
     $('fut-result').classList.remove('hide');
     $('fut-timer').textContent = '종료';
 
     const dEl = $('fut-res-dollar');
-    dEl.textContent = (dollarPnl >= 0 ? '+$' : '-$') + Math.abs(dollarPnl).toLocaleString();
-    dEl.className = 'res-big ' + (dollarPnl >= 0 ? 'up-txt' : 'dn-txt');
+    dEl.textContent = fmtCash(cashPnl);
+    dEl.className = 'res-big ' + (cashPnl >= 0 ? 'up-txt' : 'dn-txt');
 
     try {
-      const res = await GameAPI.submitFutures(fut.token, dollarPnl);
+      const res = await GameAPI.submitFutures(fut.token, cashPnl);
       me = res.player;
       updateHud();
       const cEl = $('fut-res-cash');
       cEl.textContent = (res.actualDelta >= 0 ? '+' : '') + res.actualDelta + ' C';
       cEl.className = 'res-cash ' + (res.actualDelta < 0 ? 'neg' : '');
-      $('fut-res-note').textContent = '달러 손익 ÷ 10 반영 · 현재 보유 캐쉬: ' + me.cash.toLocaleString() + ' C' +
+      $('fut-res-note').textContent = '시작 ' + fmtC(fut.startCash) + ' → 종료 ' + fmtC(fut.bal) +
+        ' · 거래 ' + fut.trades + '회 · 수수료 합계 ' + fmtFee(fut.feesPaid) +
+        ' · 현재 보유 캐쉬: ' + me.cash.toLocaleString() + ' C' +
         (me.cash === 0 ? ' (0에서 멈춤!)' : '');
     } catch (err) {
       $('fut-res-cash').textContent = '정산 오류';
@@ -930,6 +1396,80 @@
   $('btn-fut-close').addEventListener('click', () => futClose('manual'));
   $('btn-fut-start').addEventListener('click', () => { SFX.click(); startFuturesRound(); });
   $('btn-fut-retry').addEventListener('click', () => { SFX.click(); initFuturesScreen(); });
+
+
+  // =====================================================================
+  // MINI-GAME 4 & 5: 끝없이 쌓기 / 신입 빠따 — 점수 게임
+  // 캐쉬 보상·랭킹 규칙은 아직 정하지 않아서 캐쉬를 주지 않고, 최고 기록은 이 브라우저에만 저장
+  // =====================================================================
+  let scoreGamesReady = false;
+  function stopScoreGames() {
+    if (window.StackGame && StackGame.stop) StackGame.stop();
+    if (window.NewStaffGame && NewStaffGame.stop) NewStaffGame.stop();
+  }
+  function nickOrGuest() { return me && me.nickname ? me.nickname : 'guest'; }
+
+  function setupScoreGames() {
+    if (scoreGamesReady) return;
+    scoreGamesReady = true;
+    StackGame.init($('stack-canvas'), {
+      nick: nickOrGuest,
+      onScore: (sc) => { $('stack-best-badge').textContent = '최고 ' + Math.max(StackGame.getBest(), sc) + '층'; },
+      onOver: async (score, best, isNew) => {
+        $('stack-res-score').textContent = score + '층';
+        $('stack-res-best').textContent = isNew ? '🎉 새 최고 기록!' : '내 최고 기록: ' + best + '층';
+        $('stack-res-detail').textContent = score >= 20 ? '와, 서류 탑이 하늘까지!' : score >= 10 ? '꽤 높이 쌓았다!' : '다음엔 더 높이!';
+        $('stack-best-badge').textContent = '최고 ' + best + '층';
+        $('stack-result').classList.remove('hide');
+        if (isNew) SFX.ok();
+        // 캐쉬: 쌓은 층수 × 1
+        const cashEl = $('stack-res-cash');
+        cashEl.textContent = '';
+        cashEl.classList.add('hide');
+        try {
+          const res = await GameAPI.submitStack(score);
+          if (res && res.player && typeof res.cashDelta === 'number') {
+            me = res.player;
+            updateHud();
+            cashEl.textContent = '+' + res.cashDelta + ' C';
+            cashEl.classList.remove('hide');
+          }
+        } catch (err) {
+          // 보상 저장 실패해도 결과 화면은 그대로
+        }
+      },
+    });
+    NewStaffGame.init($('newstaff-canvas'), {
+      nick: nickOrGuest,
+      onScore: (sc) => { $('newstaff-best-badge').textContent = '최고 ' + Math.max(NewStaffGame.getBest(), sc) + '점'; },
+      onOver: (r) => {
+        $('newstaff-res-score').textContent = r.score + '점';
+        $('newstaff-res-best').textContent = r.isNew ? '🎉 새 최고 기록!' : '내 최고 기록: ' + r.best + '점';
+        $('newstaff-res-detail').textContent = '맞힌 신입 ' + r.hits + '명 · 퍼펙트 ' + r.perfects + '번 · 최대 콤보 ' + r.maxCombo;
+        $('newstaff-best-badge').textContent = '최고 ' + r.best + '점';
+        $('newstaff-result').classList.remove('hide');
+        if (r.isNew) SFX.ok();
+      },
+    });
+    $('btn-stack-back').addEventListener('click', () => { SFX.click(); openGamesHub(); });
+    $('btn-newstaff-back').addEventListener('click', () => { SFX.click(); openGamesHub(); });
+    $('btn-stack-retry').addEventListener('click', () => { SFX.click(); openStackScreen(); });
+    $('btn-newstaff-retry').addEventListener('click', () => { SFX.click(); openNewstaffScreen(); });
+  }
+
+  function openStackScreen() {
+    setupScoreGames();
+    $('stack-result').classList.add('hide');
+    $('stack-best-badge').textContent = '최고 ' + StackGame.getBest() + '층';
+    StackGame.start();
+  }
+
+  function openNewstaffScreen() {
+    setupScoreGames();
+    $('newstaff-result').classList.add('hide');
+    $('newstaff-best-badge').textContent = '최고 ' + NewStaffGame.getBest() + '점';
+    NewStaffGame.start();
+  }
 
   // =====================================================================
   // RANKING

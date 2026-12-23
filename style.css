@@ -475,7 +475,8 @@ canvas {
   background: #1a1e33;
   margin-bottom: 8px;
 }
-#fut-chart { width: 100%; height: auto; }
+#fut-chart { display: block; width: 100%; height: auto; image-rendering: pixelated; }
+#fut-fx { image-rendering: pixelated; }
 .fut-price {
   position: absolute;
   right: 6px;
@@ -615,3 +616,103 @@ canvas {
   z-index: 60;
   white-space: nowrap;
 }
+
+
+/* ---- 도트배구 컴퓨터 대전 모드 선택 ---- */
+.vb-mode-box {
+  background: #1b2138;
+  border: 2px solid #43517d;
+  padding: 10px;
+}
+.vb-level-row { display: flex; gap: 6px; }
+.vb-level { flex: 1; background: #2c3657; border-color: #1a2138; }
+.vb-level.sel { background: #3fb89c; color: #122e27; border-color: #1d6b58; }
+.vb-mode-divider {
+  display: flex; align-items: center; gap: 8px;
+  margin: 12px 0 10px; color: #9eb0d1; font-size: 12px;
+}
+.vb-mode-divider::before, .vb-mode-divider::after {
+  content: ""; flex: 1; height: 2px; background: #354169;
+}
+
+/* ---- 모의선물 효과 (바나나스닥1 스타일, 진동 없음) ---- */
+#fut-play { position: relative; }
+#fut-play.shake-s { animation: futShakeS .22s steps(4); }
+#fut-play.shake-l { animation: futShakeL .45s steps(6); }
+@keyframes futShakeS { 25%{transform:translate(-3px,2px)} 50%{transform:translate(3px,-2px)} 75%{transform:translate(-2px,-1px)} }
+@keyframes futShakeL { 15%{transform:translate(-7px,3px)} 30%{transform:translate(6px,-4px)} 45%{transform:translate(-5px,-3px)} 60%{transform:translate(5px,3px)} 80%{transform:translate(-3px,1px)} }
+#fut-play.mc .fut-chart-wrap { box-shadow: 0 0 0 3px #e43b44, 0 0 18px rgba(228,59,68,.7); animation: futMcPulse .5s steps(2) infinite; }
+@keyframes futMcPulse { 50% { box-shadow: 0 0 0 3px #8c1e26, 0 0 6px rgba(228,59,68,.4); } }
+.fut-fx-layer { position: absolute; inset: 0; pointer-events: none; z-index: 9; opacity: 0; }
+.fut-fx-layer.fpos { background: rgba(247,226,107,.35); }
+.fut-fx-layer.fneg { background: rgba(59,125,216,.32); }
+.fut-fx-layer.fliq { background: rgba(228,59,68,.45); }
+#fut-fx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.fut-shout {
+  position: absolute; left: 0; right: 0; top: 44%; text-align: center;
+  font-size: 40px; font-weight: 900; display: none; z-index: 12; pointer-events: none;
+  white-space: nowrap; letter-spacing: -1px; line-height: 1.15; padding: 0 8px; box-sizing: border-box;
+  text-shadow: 4px 4px 0 #1a1c2c, -2px -2px 0 #1a1c2c, 2px -2px 0 #1a1c2c, -2px 2px 0 #1a1c2c, 7px 7px 0 #6b2a36;
+}
+.fut-shout.go { display: block; animation: futSpop .9s forwards; }
+.fut-shout.L { color: #ff6b6b; }
+.fut-shout.S { color: #6bb0ff; }
+.fut-shout.Y { color: #f7e26b; }
+.fut-shout.W { color: #ffffff; }
+@keyframes futSpop { 0%{transform:scale(.3) rotate(-6deg);opacity:0} 18%{transform:scale(1.18) rotate(2deg);opacity:1} 32%{transform:scale(1) rotate(0)} 75%{opacity:1} 100%{transform:scale(1.05);opacity:0} }
+.fut-combo {
+  position: absolute; left: 0; right: 0; top: 58%; text-align: center; display: none; z-index: 11;
+  font-size: 22px; font-weight: bold; color: #ff9a3c; text-shadow: 3px 3px 0 #1a1c2c; pointer-events: none;
+  animation: futPop .3s;
+}
+@keyframes futPop { from { transform: scale(.4); } to { transform: scale(1); } }
+.fut-ftxt {
+  position: absolute; left: 0; right: 0; top: 64%; text-align: center; font-size: 24px; font-weight: bold;
+  z-index: 10; pointer-events: none; animation: futUp 1.2s forwards;
+}
+.fut-ftxt.win { color: #ff6b72; }
+.fut-ftxt.lose { color: #6bb0ff; }
+@keyframes futUp { 0%{transform:translateY(10px) scale(.7);opacity:0} 15%{transform:translateY(0) scale(1.1);opacity:1} 100%{transform:translateY(-46px) scale(1);opacity:0} }
+.fut-danger { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; z-index: 13; pointer-events: none; }
+.fut-danger b {
+  font-size: 46px; color: #fff5f5; letter-spacing: -1px;
+  text-shadow: 4px 4px 0 #8c1e26, -2px -2px 0 #5a1218, 2px -2px 0 #5a1218, -2px 2px 0 #5a1218;
+}
+.fut-danger.slam { display: flex; animation: futMslam 1.4s forwards; }
+.fut-danger.slam b { animation: futSpop .9s forwards; }
+.fut-danger.ling { display: flex; background: rgba(228,59,68,.10); }
+.fut-danger.ling b { display: none; }
+@keyframes futMslam { 0%{background:rgba(228,59,68,0)} 20%{background:rgba(228,59,68,.35)} 100%{background:rgba(228,59,68,0)} }
+.fut-liqline { position: absolute; left: 0; right: 0; height: 0; border-top: 2px dashed #ffb000; z-index: 6; pointer-events: none; }
+.fut-liqline span { position: absolute; left: 6px; top: -9px; font-size: 11px; line-height: 13px; background: #1a1e33; color: #ffb000; border: 2px solid #ffb000; padding: 0 4px; white-space: nowrap; }
+.fut-liqstamp {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%) rotate(-12deg);
+  font-size: 38px; font-weight: 900; color: #ff5a5a; z-index: 8; pointer-events: none;
+  border: 4px solid #ff5a5a; padding: 4px 14px; background: rgba(26,30,51,.75);
+  text-shadow: 3px 3px 0 #5a1218; animation: futStamp .35s; white-space: nowrap;
+}
+@keyframes futStamp { from { transform: translate(-50%,-50%) rotate(-12deg) scale(2.2); opacity: 0; } to { transform: translate(-50%,-50%) rotate(-12deg) scale(1); opacity: 1; } }
+.fut-mut {
+  font-size: 12px; color: #3a2a10; background: #fdf6d8; border: 2px solid #7a5430;
+  padding: 2px 7px; display: inline-block; animation: futMutp .25s; max-width: 220px;
+  white-space: nowrap; line-height: 1.25; text-align: center;
+}
+@keyframes futMutp { from { transform: scale(.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+#fut-price.tick-up { animation: futTickUp .18s; }
+#fut-price.tick-dn { animation: futTickDn .18s; }
+@keyframes futTickUp { 50% { transform: scale(1.18); background: rgba(228,59,68,.55); } }
+@keyframes futTickDn { 50% { transform: scale(1.18); background: rgba(59,125,216,.55); } }
+
+/* ---- 끝없이 쌓기 / 신입 빠따 ---- */
+.sg-stage { position: relative; width: 100%; max-width: 360px; margin: 0 auto; touch-action: none; }
+.sg-stage canvas { display: block; width: 100%; height: auto; border: 3px solid var(--border-mid); background: #1b2034; image-rendering: pixelated; cursor: pointer; touch-action: none; user-select: none; }
+.sg-result {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: 86%; padding: 14px 12px; text-align: center;
+  background: #262e49; border: 3px solid #f7d560; box-shadow: 0 0 0 3px #15192b;
+  display: flex; flex-direction: column; align-items: center; gap: 6px; z-index: 5;
+}
+.sg-res-title { font-size: 18px; font-weight: bold; color: #f7d560; }
+.sg-res-best { font-size: 14px; color: #fff8e6; }
+.sg-res-detail { font-size: 12px; color: var(--text-muted); }
+.sg-result .res-note { font-size: 11px; }

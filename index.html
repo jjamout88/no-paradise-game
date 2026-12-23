@@ -88,7 +88,7 @@
             </button>
             <button class="quick-card" data-go-game="futures" type="button">
               <span class="qc-icon">📈</span>
-              <span class="qc-name">모의선물</span>
+              <span class="qc-name">선물</span>
               <span class="qc-sub">30초 단타</span>
             </button>
           </div>
@@ -124,11 +124,29 @@
 
             <div class="game-card" data-open-game="futures">
               <div class="gc-head">
-                <span class="gc-title">3. 모의선물투자 (30초)</span>
+                <span class="gc-title">3. 선물투자 (30초)</span>
                 <span class="gc-tag tag-red">바나나스닥1 기반</span>
               </div>
-              <p class="gc-desc">30초 동안 나스닥 선물 단타! 달러 손익 ÷ 10을 캐쉬에 반영 (0 밑으로는 안 내려감).</p>
-              <button class="px-btn btn-warn full" type="button">모의선물 입장</button>
+              <p class="gc-desc">30초 동안 내 캐쉬로 나스닥 선물 단타! 손익이 캐쉬에 그대로 반영돼 (수수료 있음, 0 밑으로는 안 내려감).</p>
+              <button class="px-btn btn-warn full" type="button">선물 입장</button>
+            </div>
+
+            <div class="game-card" data-open-game="stack">
+              <div class="gc-head">
+                <span class="gc-title">4. 끝없이 쌓기</span>
+                <span class="gc-tag tag-teal">혼자서 · 점수</span>
+              </div>
+              <p class="gc-desc">좌우로 움직이는 서류 상자를 타이밍 맞춰 떨어뜨려 쌓아! 삐져나온 부분은 잘리고, 빗나가면 끝. 쌓은 층수가 점수.</p>
+              <button class="px-btn btn-primary full" type="button">쌓기 시작</button>
+            </div>
+
+            <div class="game-card" data-open-game="newstaff">
+              <div class="gc-head">
+                <span class="gc-title">5. 신입 빠따</span>
+                <span class="gc-tag tag-red">혼자서 · 점수</span>
+              </div>
+              <p class="gc-desc">날아오는 신입사원(new staff)을 타이밍 맞춰 빠따로 날려버려! 기회 3번, 퍼펙트로 맞히면 추가 점수.</p>
+              <button class="px-btn btn-warn full" type="button">빠따 들기</button>
             </div>
           </div>
 
@@ -188,6 +206,17 @@
 
             <!-- 배구 대기실 -->
             <div id="vb-lobby" class="panel">
+              <div class="vb-mode-box">
+                <div class="mini-title mb6">🤖 컴퓨터랑 하기 (혼자서)</div>
+                <div class="vb-level-row" id="vb-level-row">
+                  <button class="px-btn btn-sm vb-level" data-level="easy" type="button">쉬움</button>
+                  <button class="px-btn btn-sm vb-level sel" data-level="normal" type="button">보통</button>
+                  <button class="px-btn btn-sm vb-level" data-level="hard" type="button">어려움</button>
+                </div>
+                <button id="btn-vb-cpu" class="px-btn btn-warn full mt6" type="button">🤖 컴퓨터랑 대결 시작!</button>
+                <p class="small-muted mt4">15점 선승 · 연습 경기라 캐쉬 변동 없음</p>
+              </div>
+              <div class="vb-mode-divider"><span>또는 온라인 대전</span></div>
               <div class="row between mb8">
                 <span class="mini-title">열린 대전 방</span>
                 <button id="btn-vb-create" class="px-btn btn-sm btn-primary" type="button">+ 방 만들기</button>
@@ -245,46 +274,54 @@
             </div>
           </div>
 
-          <!-- 미니게임 3: 모의선물투자 (30초) -->
+          <!-- 미니게임 3: 선물투자 (30초) -->
           <div id="game-futures" class="sub-game hide">
             <div class="sub-head">
               <button id="btn-fut-back" class="px-btn btn-sm btn-sub" type="button">◀ 목록</button>
-              <span class="sub-title">모의선물투자 (30초)</span>
+              <span class="sub-title">선물투자 (30초)</span>
               <span id="fut-timer" class="sub-badge">30초</span>
             </div>
 
             <!-- 캐쉬 0 차단 화면 -->
             <div id="fut-zero-block" class="panel center-box hide">
               <div class="res-big">캐쉬가 0이야!</div>
-              <p class="quiz-rule">캐쉬가 0일 때는 모의선물투자를 할 수 없어.<br>초성퀴즈로 캐쉬를 다시 벌어와!</p>
+              <p class="quiz-rule">캐쉬가 0일 때는 선물투자를 할 수 없어.<br>초성퀴즈로 캐쉬를 다시 벌어와!</p>
               <button id="btn-fut-to-quiz" class="px-btn btn-primary" type="button">초성퀴즈 하러 가기</button>
             </div>
 
             <!-- 준비 화면 -->
             <div id="fut-ready" class="panel center-box">
-              <p class="quiz-rule">바나나스닥1 기반 30초 나스닥 선물 단타!<br>시작 잔고 $10,000 · 30봉 × 1초</p>
-              <p class="quiz-rule-sub">종료 시 <strong>달러 손익 ÷ 10</strong>이 내 캐쉬에 그대로 반영돼.<br>(예: +$500 → +50 C, -$300 → -30 C · 최저 0 C)</p>
+              <p class="quiz-rule">바나나스닥1 기반 30초 나스닥 선물 단타!<br>내 캐쉬가 곧 잔고 · 30봉 × 1초</p>
+              <p class="quiz-rule-sub">지금 가진 캐쉬로 시작하고, 끝나면 번 만큼·잃은 만큼 캐쉬가 <strong>그대로 1:1</strong> 반영돼.<br>진입할 때와 청산할 때 각각 <strong>수수료 2 C + 베팅액의 0.05%</strong>가 나가.<br>(최소 베팅 10 C · 캐쉬는 최저 0 C)</p>
               <button id="btn-fut-start" class="px-btn btn-warn" type="button">30초 단타 시작!</button>
             </div>
 
             <!-- 플레이 화면 -->
             <div id="fut-play" class="hide">
+              <div id="fut-flash" class="fut-fx-layer"></div>
+              <div id="fut-shout" class="fut-shout"></div>
+              <div id="fut-combo" class="fut-combo"></div>
+              <div id="fut-danger" class="fut-danger"><b>마진콜!!</b></div>
               <div id="fut-news" class="fut-news">📰 나스닥 개장 대기중...</div>
               <div class="fut-hud">
                 <div>
-                  <div class="small-muted">모의 잔고</div>
-                  <div id="fut-bal" class="fut-bal">$10,000</div>
+                  <div class="small-muted">내 잔고 (캐쉬)</div>
+                  <div id="fut-bal" class="fut-bal">0 C</div>
                 </div>
                 <div class="fut-hud-mid">
                   <canvas id="fut-mascot" width="44" height="44"></canvas>
+                  <span id="fut-mut" class="fut-mut hide"></span>
                 </div>
                 <div style="text-align:right">
                   <div class="small-muted">현재 손익</div>
-                  <div id="fut-pnl" class="fut-pnl">$0 (0 C)</div>
+                  <div id="fut-pnl" class="fut-pnl">0 C</div>
                 </div>
               </div>
               <div class="fut-chart-wrap">
                 <canvas id="fut-chart" width="350" height="200"></canvas>
+                <canvas id="fut-fx" width="350" height="200"></canvas>
+                <div id="fut-liqline" class="fut-liqline hide"><span id="fut-liqlbl"></span></div>
+                <div id="fut-liqstamp" class="fut-liqstamp hide">강제청산!</div>
                 <div id="fut-price" class="fut-price">-</div>
                 <div id="fut-pos-badge" class="fut-pos-badge hide"></div>
               </div>
@@ -303,12 +340,59 @@
 
             <!-- 결과 화면 -->
             <div id="fut-result" class="panel center-box hide">
-              <div class="res-big" id="fut-res-dollar">$0</div>
+              <div class="res-big" id="fut-res-dollar">0 C</div>
               <div class="res-cash" id="fut-res-cash">0 C</div>
               <div id="fut-res-note" class="res-note"></div>
               <div class="row gap8 full mt8">
                 <button id="btn-fut-retry" class="px-btn btn-warn flex1" type="button">한 판 더</button>
                 <button class="px-btn btn-sub flex1 btn-back-hub" type="button">미니게임 목록</button>
+              </div>
+            </div>
+          </div>
+        
+          <!-- 미니게임: 끝없이 쌓기 -->
+          <div id="game-stack" class="sub-game hide">
+            <div class="sub-head">
+              <button id="btn-stack-back" class="px-btn btn-sm btn-sub" type="button">◀ 목록</button>
+              <span class="sub-title">끝없이 쌓기</span>
+              <span id="stack-best-badge" class="sub-badge">최고 0층</span>
+            </div>
+            <div id="stack-stage" class="sg-stage">
+              <canvas id="stack-canvas" width="360" height="480"></canvas>
+              <div id="stack-result" class="sg-result hide">
+                <div class="sg-res-title">게임 끝!</div>
+                <div class="res-big" id="stack-res-score">0층</div>
+                <div class="sg-res-best" id="stack-res-best"></div>
+                <div class="sg-res-detail" id="stack-res-detail"></div>
+                <div class="res-cash hide" id="stack-res-cash"></div>
+                <div class="res-note">쌓은 층수만큼 캐쉬를 받아 (1층 = 1캐쉬). 최고 기록은 이 기기에만 저장돼.</div>
+                <div class="row gap8 full mt8">
+                  <button id="btn-stack-retry" class="px-btn btn-warn flex1" type="button">한 판 더</button>
+                  <button class="px-btn btn-sub flex1 btn-back-hub" type="button">미니게임 목록</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 미니게임: 신입 빠따 -->
+          <div id="game-newstaff" class="sub-game hide">
+            <div class="sub-head">
+              <button id="btn-newstaff-back" class="px-btn btn-sm btn-sub" type="button">◀ 목록</button>
+              <span class="sub-title">신입 빠따</span>
+              <span id="newstaff-best-badge" class="sub-badge">최고 0점</span>
+            </div>
+            <div id="newstaff-stage" class="sg-stage">
+              <canvas id="newstaff-canvas" width="360" height="480"></canvas>
+              <div id="newstaff-result" class="sg-result hide">
+                <div class="sg-res-title">게임 끝!</div>
+                <div class="res-big" id="newstaff-res-score">0점</div>
+                <div class="sg-res-best" id="newstaff-res-best"></div>
+                <div class="sg-res-detail" id="newstaff-res-detail"></div>
+                <div class="res-note">캐쉬 보상과 랭킹은 아직 정하지 않았어. 최고 기록은 이 기기에만 저장돼.</div>
+                <div class="row gap8 full mt8">
+                  <button id="btn-newstaff-retry" class="px-btn btn-warn flex1" type="button">한 판 더</button>
+                  <button class="px-btn btn-sub flex1 btn-back-hub" type="button">미니게임 목록</button>
+                </div>
               </div>
             </div>
           </div>
@@ -414,6 +498,9 @@
   <script src="api.js"></script>
   <script src="pixel-art.js"></script>
   <script src="volleyball-gfx.js"></script>
+  <script src="volleyball-cpu.js"></script>
+  <script src="stack-game.js"></script>
+  <script src="newstaff-game.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

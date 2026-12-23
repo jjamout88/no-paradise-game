@@ -48,6 +48,9 @@ window.GameAPI = (function () {
     async submitQuiz(correctCount) {
       return this.req('/api/quiz/submit', { method: 'POST', body: JSON.stringify({ correctCount }) });
     }
+    async submitStack(floors) {
+      return this.req('/api/stack/submit', { method: 'POST', body: JSON.stringify({ floors }) });
+    }
     async startFutures() {
       return this.req('/api/futures/start', { method: 'POST', body: '{}' });
     }
@@ -199,6 +202,20 @@ window.GameAPI = (function () {
       this.me = res.player;
       this.trackLobbyPresence();
       return res;
+    }
+
+    // 끝없이 쌓기 보상. 온라인 DB에 RPC가 아직 없으면 null 을 돌려주고 게임은 계속 진행
+    async submitStack(floors) {
+      try {
+        const res = await this.rpc('paradise_submit_stack', { p_code: this.code, p_floors: Math.max(0, Math.floor(Number(floors) || 0)) });
+        if (res && res.player) {
+          this.me = res.player;
+          this.trackLobbyPresence();
+        }
+        return res;
+      } catch (e) {
+        return null;
+      }
     }
 
     async startFutures() {
