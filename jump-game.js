@@ -1,5 +1,5 @@
 // 슬라임 점프 — 오른쪽으로 자동으로 달리는 슬라임이 탭/클릭으로 점프해서 코인을 먹고 장애물·구덩이를 피하는 게임
-// 코인 1개 = ₩10 (서버가 정산), 기록은 달린 거리(M)
+// 코인 1개 = ₩5 (서버가 정산), 기록은 달린 거리(M)
 window.JumpGame = (function () {
   const W = 360, H = 480;
   const PX_PER_M = 16;          // 16px = 1M
@@ -10,6 +10,7 @@ window.JumpGame = (function () {
   const JUMP_V = -640;         // 최고 높이 약 89px (전 139px), 체공 약 0.56초
   const COYOTE = 0.09, BUFFER = 0.12;
   const BEST_KEY = 'npwwr_best_jump';
+  const COIN_WON = 5;           // 코인 1개 = ₩5
 
   let cv = null, ctx = null, raf = 0, last = 0, running = false, hooks = {};
   const G = {};
@@ -36,7 +37,7 @@ window.JumpGame = (function () {
     G.coinList = [];
     G.parts = [];
     G.texts = [];
-    G.nextX = 520;         // 다음 생성 위치(월드 x)
+    G.nextLoop = 0;        // 다음에 이어 붙일 코스 바퀴 번호
     G.sinceGap = 0;
     G.anim = 0;
     G.deadT = 0;
@@ -45,55 +46,39 @@ window.JumpGame = (function () {
     generate();
   }
 
-  const rnd = (a, b) => a + Math.random() * (b - a);
-  const ri = (a, b) => Math.floor(rnd(a, b + 1));
+  const rnd = (a, b) => a + Math.random() * (b - a); // 죽을 때 파티클용
 
   function meters() { return Math.floor(G.dist / PX_PER_M); }
 
-  // 장애물 생성: 난이도(거리)에 따라 구덩이·가시가 늘고 넓어짐
-  // 공정성: 모든 구간은 점프 한 번으로 넘을 수 있게, 점프 거리(체공 거리)의 비율로 폭을 정하고
-  //        가시 앞뒤에는 달리고 다시 점프할 수 있는 여유 거리를 둔다.
+  // 고정 코스: 1000M 길이의 코스 하나를 모든 판, 모든 사람이 똑같이 달린다 (외워서 하는 재미).
+  // 1000M 뒤에는 같은 코스를 무한히 이어 붙이고, 바퀴마다 코인도 다시 나온다.
+  // 코스 앞쪽은 구덩이가 좁고 한 칸 가시 위주, 1000M 쪽으로 갈수록 구덩이가 넓어지고 두 칸 가시가 나온다.
+  // 시작(0~32M)과 끝(946~1000M)은 평지라서 바퀴가 이어지는 이음매에도 넉넉한 착지 여유가 있다.
+  const COURSE_LEN = 1000 * PX_PER_M;
+  const COURSE_PLATS = [[-200,833],[698,149],[918,354],[1348,374],[1795,645],[2533,587],[3223,178],[3482,224],[3796,225],[4104,515],[4726,481],[5320,202],[5619,905],[6666,313],[7106,223],[7480,229],[7850,331],[8318,322],[8775,786],[9698,742],[10579,1756],[12508,1423],[14131,823],[15138,862]];
+  const COURSE_SPIKES = [[1157,22],[1601,22],[2083,22],[2309,22],[2980,22],[4459,22],[5987,44],[6338,22],[9334,22],[10201,22],[11087,44],[11572,22],[12048,44],[13155,44],[13664,22],[14687,22]];
+  const COURSE_COINS = [[577,316],[666,314],[883,330],[1310,330],[1612,322],[1759,329],[2094,322],[2320,322],[2800,316],[2991,322],[3172,314],[3442,312],[3751,318],[4063,325],[5050,366],[5080,366],[5110,366],[5264,316],[6009,322],[6595,328],[7043,313],[7780,319],[8250,318],[8708,322],[9345,322],[9630,318],[10510,326],[12422,318],[13177,322],[13675,322],[14031,323],[14698,322],[15046,325]];
+
   function jumpDistAt(sp) { return sp * (2 * -JUMP_V / GRAV); }
+
+  function addPlat(list, x, w) {
+    const last = list[list.length - 1];
+    if (last && x <= last.x + last.w + 0.5) { last.w = Math.max(last.w, x + w - last.x); return; } // 이어지는 바닥은 합침
+    list.push({ x, w });
+  }
+
   function generate() {
-    while (G.nextX < G.dist + W + 400) {
-      const m = G.nextX / PX_PER_M;
-      const d = Math.min(1, m / 700);
-      const sp = speedAt(m);
-      const jd = jumpDistAt(sp);
-      const roll = Math.random();
-      const gapChance = 0.30 + d * 0.18;
-      if (roll < gapChance) {
-        // 구덩이: 점프 거리의 30~50%
-        const gap = Math.round(rnd(jd * 0.30, jd * (0.42 + d * 0.08)));
-        G.nextX += gap;
-        // 착지 뒤 다음 장애물까지 여유
-        const segLen = Math.round(jd * rnd(0.62, 0.95));
-        G.plats.push({ x: G.nextX, w: segLen }); G.allPlats.push({ x: G.nextX, w: segLen });
-        if (Math.random() < 0.75) G.coinList.push({ x: G.nextX - gap / 2, y: GROUND_Y - 62 - rnd(0, 18), got: false });
-        G.nextX += segLen;
-      } else {
-        const r2 = Math.random();
-        const n = (m > 150 && Math.random() < 0.25 + d * 0.35) ? 2 : 1;
-        if (r2 < 0.62) {
-          // 가시: 앞쪽 도움닫기 + 뒤쪽 착지 여유
-          const runUp = Math.round(jd * 0.45);
-          const land = Math.round(jd * 0.50);
-          const segLen = runUp + n * 22 + land;
-          G.plats.push({ x: G.nextX, w: segLen }); G.allPlats.push({ x: G.nextX, w: segLen });
-          addSpike(G.nextX + runUp, n);
-          if (Math.random() < 0.7) G.coinList.push({ x: G.nextX + runUp + n * 11, y: GROUND_Y - 70, got: false });
-          G.nextX += segLen;
-        } else {
-          const segLen = Math.round(jd * rnd(0.6, 0.9));
-          G.plats.push({ x: G.nextX, w: segLen }); G.allPlats.push({ x: G.nextX, w: segLen });
-          if (r2 < 0.85) {
-            for (let i = 0; i < 3; i++) G.coinList.push({ x: G.nextX + segLen * 0.3 + i * 30, y: GROUND_Y - 26, got: false });
-          } else {
-            G.coinList.push({ x: G.nextX + segLen / 2, y: GROUND_Y - 76, got: false });
-          }
-          G.nextX += segLen;
-        }
+    while (G.nextLoop * COURSE_LEN < G.dist + W + 400) {
+      const off = G.nextLoop * COURSE_LEN;
+      for (const [x, w] of COURSE_PLATS) {
+        // 두 번째 바퀴부터는 앞 바퀴 끝과 겹치는 부분(-200~0)을 잘라서 붙임
+        const sx = G.nextLoop > 0 ? Math.max(0, x) : x;
+        const sw = w - (sx - x);
+        addPlat(G.plats, sx + off, sw); addPlat(G.allPlats, sx + off, sw);
       }
+      for (const [x, w] of COURSE_SPIKES) { G.spikes.push({ x: x + off, w }); G.allSpikes.push({ x: x + off, w }); }
+      for (const [x, y] of COURSE_COINS) G.coinList.push({ x: x + off, y, got: false });
+      G.nextLoop++;
     }
     G.plats = G.plats.filter((p) => p.x + p.w > G.dist - 60);
     G.spikes = G.spikes.filter((s) => s.x + s.w > G.dist - 60);
@@ -205,7 +190,7 @@ window.JumpGame = (function () {
       if (Math.abs(c.x - cx) < 22 && Math.abs(c.y - cy) < 24) {
         c.got = true;
         G.coins++;
-        G.texts.push({ x: c.x - G.dist, y: c.y - 12, t: 0.6, txt: '+₩10' });
+        G.texts.push({ x: c.x - G.dist, y: c.y - 12, t: 0.6, txt: '+₩5' });
         if (window.SFX && SFX.trade) SFX.trade();
       }
     }
@@ -312,7 +297,7 @@ window.JumpGame = (function () {
     ctx.fillRect(W - 126, 8, 118, 26);
     drawCoin(W - 112, 21);
     ctx.fillStyle = '#f7d560';
-    ctx.fillText(G.coins + '  ₩' + (G.coins * 10).toLocaleString(), W - 98, 27);
+    ctx.fillText(G.coins + '  ₩' + (G.coins * COIN_WON).toLocaleString(), W - 98, 27);
 
     if (G.state === 'ready') {
       ctx.fillStyle = 'rgba(18, 22, 38, 0.72)';
@@ -326,7 +311,7 @@ window.JumpGame = (function () {
       ctx.font = 'bold 13px monospace';
       ctx.fillStyle = '#fffdf5';
       ctx.fillText('화면을 누르면 점프!', W / 2, 212);
-      ctx.fillText('코인 1개 = ₩10 · 가시와 구덩이 조심', W / 2, 234);
+      ctx.fillText('코인 1개 = ₩5 · 가시와 구덩이 조심', W / 2, 234);
       ctx.fillStyle = '#7ef2d4';
       ctx.fillText('탭해서 시작', W / 2, 258);
       ctx.textAlign = 'left';
@@ -360,8 +345,8 @@ window.JumpGame = (function () {
     },
     stop() { running = false; cancelAnimationFrame(raf); },
     getBest,
-    extend(px) { const keep = G.dist; G.dist = px; generate(); G.dist = keep; return G.nextX; },
-    course() { return { allPlats: G.allPlats, allSpikes: G.allSpikes, plats: G.plats.map((p) => ({ x: p.x, w: p.w })), spikes: G.spikes.map((s) => ({ x: s.x, w: s.w })), nextX: G.nextX }; },
+    extend(px) { const keep = G.dist; G.dist = px; generate(); G.dist = keep; return G.nextLoop * COURSE_LEN; },
+    course() { return { coins: COURSE_COINS.map((c) => ({ x: c[0], y: c[1] })), courseLen: COURSE_LEN, allPlats: G.allPlats, allSpikes: G.allSpikes, plats: G.plats.map((p) => ({ x: p.x, w: p.w })), spikes: G.spikes.map((s) => ({ x: s.x, w: s.w })), nextX: G.nextX }; },
     consts: { GRAV, JUMP_V, GROUND_Y, PLAYER_X, PW, PH, PX_PER_M, COYOTE, BUFFER },
     speedAt,
     debug() {

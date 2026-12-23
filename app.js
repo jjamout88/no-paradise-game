@@ -571,7 +571,7 @@
       onOver: async (r) => {
         $('jump-res-score').textContent = r.meters.toLocaleString() + ' M';
         $('jump-res-best').textContent = r.isNew ? '🎉 새 최고 기록!' : '내 최고 기록: ' + r.best.toLocaleString() + ' M';
-        $('jump-res-detail').textContent = '모은 코인 ' + r.coins + '개 (₩' + (r.coins * 10).toLocaleString() + ')';
+        $('jump-res-detail').textContent = '모은 코인 ' + r.coins + '개 (₩' + (r.coins * 5).toLocaleString() + ')';
         $('jump-best-badge').textContent = '최고 ' + r.best.toLocaleString() + ' M';
         $('jump-result').classList.remove('hide');
         if (r.isNew) SFX.ok();
