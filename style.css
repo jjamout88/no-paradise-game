@@ -717,8 +717,9 @@ canvas {
 @keyframes futTickDn { 50% { transform: scale(1.18); background: rgba(59,125,216,.55); } }
 
 /* ---- 끝없이 쌓기 / 신입 빠따 ---- */
-.sg-stage { position: relative; width: 100%; max-width: 360px; margin: 0 auto; touch-action: none; }
-.sg-stage canvas { display: block; width: 100%; height: auto; border: 3px solid var(--border-mid); background: #1b2034; image-rendering: pixelated; cursor: pointer; touch-action: none; user-select: none; }
+.sg-stage { position: relative; width: 100%; max-width: 360px; margin: 0 auto; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.sg-stage, .sg-stage * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.sg-stage canvas { display: block; width: 100%; height: auto; border: 3px solid var(--border-mid); background: #1b2034; image-rendering: pixelated; cursor: pointer; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .sg-result {
   position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
   width: 86%; padding: 14px 12px; text-align: center;

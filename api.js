@@ -735,7 +735,7 @@ window.GameAPI = (function () {
           const isSpike = inp.spike && !p.onGround && p.spikeCd === 0;
           if (isSpike) {
             p.spikeCd = 16; p.spikeAnimT = 12;
-            b.vx = (side === 1 ? 1 : -1) * 8.8 + p.vx * 0.3;
+            b.vx = (side === 1 ? 1 : -1) * 12.2 + p.vx * 0.3;
             b.vy = inp.jump ? -1.4 : 3.2;
             b.lastHit = side; b.isSpiked = true; b.squashX = 1.09; b.squashY = 0.92;
             st.hitEvent = { type: 'spike', x: b.x, y: b.y, side, tick: st.tick };
@@ -749,7 +749,7 @@ window.GameAPI = (function () {
       }
 
       const spd = Math.hypot(b.vx, b.vy);
-      if (spd > 11.2) { b.vx = (b.vx / spd) * 11.2; b.vy = (b.vy / spd) * 11.2; }
+      if (spd > 15.5) { b.vx = (b.vx / spd) * 15.5; b.vy = (b.vy / spd) * 15.5; }
 
       if (b.y >= FLOOR_Y - B_RADIUS) {
         b.y = FLOOR_Y - B_RADIUS; b.squashX = 1.09; b.squashY = 0.91;

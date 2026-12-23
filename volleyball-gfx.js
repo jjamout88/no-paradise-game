@@ -440,7 +440,7 @@ window.VolleyballGfx = (function () {
       if (ev.type === 'spike') {
         shakeT = 10;
         shakeAmp = 4;
-        spawnBurst(ev.x, ev.y, 16, ['#fff2a6', '#ff6b57', '#ffd447', '#ffffff'], 4.4, 24, 4);
+        spawnBurst(ev.x, ev.y, 22, ['#fff2a6', '#ff6b57', '#ffd447', '#ffffff'], 3.6, 16, 2);
         if (window.SFX && SFX.vbSpike) SFX.vbSpike();
       } else if (ev.type === 'normal') {
         spawnBurst(ev.x, ev.y, 9, ['#fff8e6', '#ffd447', '#7ef2d4'], 2.6, 16, 3);

@@ -2276,3 +2276,20 @@
 
   boot();
 })();
+
+  // ---- block iOS text selection on batting and jump ----
+  ['newstaff-stage', 'jump-stage'].forEach((id) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const block = (e) => {
+      e.preventDefault();
+      const sel = window.getSelection && window.getSelection();
+      if (sel && sel.removeAllRanges) sel.removeAllRanges();
+    };
+    el.addEventListener('selectstart', block);
+    el.addEventListener('contextmenu', block);
+    el.addEventListener('touchstart', () => {
+      const sel = window.getSelection && window.getSelection();
+      if (sel && sel.removeAllRanges) sel.removeAllRanges();
+    }, { passive: true });
+  });
