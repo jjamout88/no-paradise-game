@@ -77,6 +77,7 @@ window.GameAPI = (function () {
     async drawHat() { return this.req('/api/shop/hat', { method: 'POST', body: '{}' }); }
     async equipHat(hat) { return this.req('/api/shop/equip', { method: 'POST', body: JSON.stringify({ hat: hat || null }) }); }
     async submitJump(coins, meters) { return this.req('/api/jump/submit', { method: 'POST', body: JSON.stringify({ coins, meters }) }); }
+    async submitVbCpu(won) { return this.req('/api/volleyball/cpu', { method: 'POST', body: JSON.stringify({ won: !!won }) }); }
     async rerollAvatar(current) {
       return this.req('/api/shop/reroll', { method: 'POST', body: JSON.stringify({ current }) });
     }
@@ -313,6 +314,14 @@ window.GameAPI = (function () {
         return await this.rpc('paradise_submit_jump', { p_code: this.code, p_coins: Math.max(0, Math.floor(Number(coins) || 0)), p_meters: Math.max(0, Math.floor(Number(meters) || 0)) });
       } catch (e) {
         if (!this.missingFn(e, 'paradise_submit_jump')) throw e;
+        return { unavailable: true };
+      }
+    }
+    async submitVbCpu(won) {
+      try {
+        return await this.rpc('paradise_submit_vb_cpu', { p_code: this.code, p_won: !!won });
+      } catch (e) {
+        if (!this.missingFn(e, 'paradise_submit_vb_cpu')) throw e;
         return { unavailable: true };
       }
     }

@@ -1016,7 +1016,7 @@
   });
 
   // =====================================================================
-  // 도트배구 컴퓨터 대전 (1인 모드) — 캐쉬 변동 없음
+  // 도트배구 컴퓨터 대전 (1인 모드) — 이기면 ₩100
   // =====================================================================
   let cpuLevel = 'normal';
   const cpu = { on: false, st: null, ai: null, timer: null, raf: null, lastScore: [0, 0] };
@@ -1054,7 +1054,7 @@
     $('vb-p2-name').textContent = '🤖 ' + VolleyCpu.CPU_NAME;
     $('vb-s1').textContent = '0';
     $('vb-s2').textContent = '0';
-    $('vb-daily-note').textContent = '컴퓨터 대전 (' + VolleyCpu.LEVELS[cpuLevel].label + ') · 연습 경기라 캐쉬 변동 없음';
+    $('vb-daily-note').textContent = '컴퓨터 대전 (' + VolleyCpu.LEVELS[cpuLevel].label + ') · 이기면 +₩100';
     $('vb-controls').classList.remove('hide');
     ['vb-lobby', 'vb-waiting', 'vb-result'].forEach((id) => $(id).classList.add('hide'));
     $('vb-match').classList.remove('hide');
@@ -1100,7 +1100,21 @@
       $('vb-res-title').textContent = winner === 1 ? '🏆 승리!' : '아쉬운 패배';
       $('vb-res-score').textContent = vbP1Name + ' ' + st.score1 + ' : ' + st.score2 + ' 🤖 ' + VolleyCpu.CPU_NAME;
       $('vb-res-cash').textContent = '+₩0';
-      $('vb-res-note').textContent = '컴퓨터 대전은 연습 경기라 캐쉬가 변하지 않아.';
+      $('vb-res-note').textContent = winner === 1 ? '승리 보상을 확인하는 중이야.' : '지면 보상은 없어. 다음 판에 이겨보자!';
+      if (winner === 1) {
+        GameAPI.submitVbCpu(true).then((res) => {
+          if (res && res.player) { me = res.player; updateHud(); }
+          if (res && res.unavailable) {
+            $('vb-res-note').textContent = '보상 저장이 아직 준비되지 않았어.';
+            return;
+          }
+          const delta = res && Number.isFinite(Number(res.cashDelta)) ? Number(res.cashDelta) : 100;
+          $('vb-res-cash').textContent = '+₩' + Math.round(delta);
+          $('vb-res-note').textContent = '승리 보상 +₩' + Math.round(delta);
+        }).catch((err) => {
+          $('vb-res-note').textContent = (err && err.message) || '보상을 저장하지 못했어.';
+        });
+      }
       $('btn-vb-lobby-return').textContent = '다시 / 대기실로';
       if (winner === 1) SFX.ok(); else SFX.no();
     }, 1300);
