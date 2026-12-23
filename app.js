@@ -895,12 +895,18 @@
     ['left', 'right', 'jump', 'spike'].forEach((k) => { delete vbHeldPointers[k]; if (vbInput[k]) { vbInput[k] = false; changed = true; } });
     if (changed) sendVbInput();
   }
+  const vbControls = $('vb-controls');
+  if (vbControls) {
+    vbControls.addEventListener('selectstart', (e) => e.preventDefault());
+    vbControls.addEventListener('contextmenu', (e) => e.preventDefault());
+  }
   document.querySelectorAll('[data-vb-key]').forEach((btn) => {
     const key = btn.dataset.vbKey;
     btn.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       try { btn.setPointerCapture(e.pointerId); } catch (_) {}
       vbHeldPointers[key] = e.pointerId;
+      { const sel = window.getSelection && window.getSelection(); if (sel && sel.removeAllRanges) sel.removeAllRanges(); }
       if (!vbInput[key]) { vbInput[key] = true; sendVbInput(); }
     });
     const up = (e) => {
@@ -913,6 +919,9 @@
     btn.addEventListener('touchend', up, { passive: false });
     btn.addEventListener('touchcancel', up, { passive: false });
     btn.addEventListener('contextmenu', (e) => e.preventDefault());
+    // iOS에서 버튼을 길게 누르면 글자 선택(파란 점)이 뜨는 것 방지
+    btn.addEventListener('selectstart', (e) => e.preventDefault());
+    btn.addEventListener('touchstart', () => { const sel = window.getSelection && window.getSelection(); if (sel && sel.removeAllRanges) sel.removeAllRanges(); }, { passive: true });
     // 손가락이 버튼 밖으로 나가서 떼는 경우 (캡처가 안 된 브라우저 대비)
     btn.addEventListener('pointerleave', (e) => {
       if (vbHeldPointers[key] !== undefined && !btn.hasPointerCapture?.(e.pointerId)) vbReleaseKey(key);

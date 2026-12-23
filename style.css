@@ -411,6 +411,12 @@ canvas {
   overflow: hidden;
 }
 #vb-canvas { width: 100%; height: auto; aspect-ratio: 4 / 3; }
+.vb-controls, .vb-controls * {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: none;
+}
 .vb-controls {
   display: flex;
   justify-content: space-between;
