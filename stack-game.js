@@ -35,10 +35,10 @@ window.StackGame = (function () {
     spawnMover();
   }
 
-  // 속도: 시작 200. 30층까지는 층마다 +7, 그 뒤로는 층마다 +3, 최대 520
+  // 속도: 시작 280. 30층까지는 층마다 +7, 그 뒤로는 층마다 +3, 최대 600
   function moveSpeed(floor) {
-    if (floor <= 30) return 200 + floor * 7;
-    return Math.min(520, 200 + 30 * 7 + (floor - 30) * 3);
+    if (floor <= 30) return 280 + floor * 7;
+    return Math.min(600, 280 + 30 * 7 + (floor - 30) * 3);
   }
 
   function topBlock() { return G.stack[G.stack.length - 1]; }

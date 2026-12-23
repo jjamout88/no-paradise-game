@@ -172,6 +172,7 @@
     // Leave volleyball match if switching away while waiting
     if (currentTab === 'games' && tab !== 'games') {
       stopCpuMatch();
+      settleFuturesOnExit();
       stopFuturesLoop();
       stopQuizTimer();
       stopScoreGames();
@@ -758,6 +759,7 @@
     showToast('로그인코드를 복사했어!');
   });
   $('btn-modal-logout').addEventListener('click', () => {
+    settleFuturesOnExit({ keepalive: true, toast: false });
     GameAPI.disconnectRealtime();
     GameAPI.setCode('');
     me = null;
@@ -782,6 +784,7 @@
   // ---- Mini-Games Hub ----
   function openGamesHub() {
     stopQuizTimer();
+    settleFuturesOnExit();
     stopFuturesLoop();
     stopScoreGames();
     $('games-hub').classList.remove('hide');
@@ -789,6 +792,7 @@
   }
 
   function openSubGame(name) {
+    if (name !== 'futures') settleFuturesOnExit();
     $('games-hub').classList.add('hide');
     ['quiz', 'volleyball', 'futures', 'stack', 'newstaff', 'jump'].forEach((g) => $('game-' + g).classList.toggle('hide', g !== name));
     if (name === 'quiz') initQuizScreen();
@@ -1289,7 +1293,7 @@
     bal: 0,
     startCash: 0,
     feesPaid: 0,
-    pct: 10,
+    pct: 50,
     lev: false,
     pos: null,
     arrows: [],
@@ -1517,6 +1521,36 @@
     if (fut.rafId) { cancelAnimationFrame(fut.rafId); fut.rafId = null; }
   }
 
+  function settleFuturesOnExit(opts = {}) {
+    if (!fut.running || !fut.token) return false;
+    const token = fut.token;
+    fut.token = null;
+    if (fut.pos) futClose('exit');
+    stopFuturesLoop();
+    fxDangerOff(true);
+    const cashPnl = Math.round((fut.bal - fut.startCash) * 100) / 100;
+    const keepalive = !!(opts && opts.keepalive);
+    const showNotice = opts.toast !== false;
+    GameAPI.submitFutures(token, cashPnl, { keepalive }).then((res) => {
+      if (res && res.player) {
+        if (me && me.id === res.player.id) {
+          me = res.player;
+          updateHud();
+        }
+        if (currentTab === 'games' && !$('game-futures').classList.contains('hide') && !fut.running && $('fut-result').classList.contains('hide')) {
+          initFuturesScreen();
+        }
+        if (showNotice) {
+          const d = res.actualDelta;
+          if (d > 0) showToast('선물 중도 정산: +₩' + d.toLocaleString());
+          else if (d < 0) showToast('선물 중도 정산: -₩' + Math.abs(d).toLocaleString());
+          else showToast('선물 중도 정산: ₩0');
+        }
+      }
+    }).catch(() => {});
+    return true;
+  }
+
   function initFuturesScreen() {
     stopFuturesLoop();
     $('fut-timer').textContent = '30초';
@@ -1538,7 +1572,7 @@
 
   $('btn-fut-back').addEventListener('click', () => {
     SFX.click();
-    stopFuturesLoop();
+    settleFuturesOnExit();
     openGamesHub();
   });
 
@@ -1608,6 +1642,7 @@
     fut.mood = p >= 0 ? 'up' : 'dn';
     fxDangerOff();
     $('fut-liqline').classList.add('hide');
+    if (why === 'exit') return;
     if (why === 'liq') {
       FX.mcUntil = 0;
       fxDangerOff(true); // 강제청산 도장이 '마진콜!!' 글자에 가려지지 않게
@@ -1655,6 +1690,10 @@
     }
     try {
       const startRes = await GameAPI.startFutures();
+      if (currentTab !== 'games' || $('game-futures').classList.contains('hide') || document.visibilityState === 'hidden') {
+        GameAPI.submitFutures(startRes.token, 0, { keepalive: true }).catch(() => {});
+        return;
+      }
       const days = window.NQDATA && window.NQDATA.days ? window.NQDATA.days : [];
       const day = days[Math.floor(Math.random() * days.length)];
       const maxStart = Math.max(0, day.c.length - FUT_CANDLES);
@@ -1675,7 +1714,7 @@
         bal: Math.max(0, Number(startRes && startRes.cash != null ? startRes.cash : me.cash) || 0),
         startCash: Math.max(0, Number(startRes && startRes.cash != null ? startRes.cash : me.cash) || 0),
         feesPaid: 0,
-        pct: 10,
+        pct: 50,
         lev: false,
         pos: null,
         arrows: [],
@@ -1683,7 +1722,7 @@
         mood: 'idle',
       };
 
-      document.querySelectorAll('.fut-pct').forEach((b) => b.classList.toggle('sel', Number(b.dataset.pct) === 10));
+      document.querySelectorAll('.fut-pct').forEach((b) => b.classList.toggle('sel', Number(b.dataset.pct) === 50));
       $('btn-fut-lev').textContent = 'x10 OFF';
       $('btn-fut-lev').className = 'px-btn btn-sm btn-sub';
       $('fut-news').textContent = '📰 ' + (day.tag ? day.tag + ' 발표일! 변동성 주의' : FUT_NEWS_LIST[Math.floor(Math.random() * FUT_NEWS_LIST.length)]);
@@ -1933,7 +1972,9 @@
   }
 
   async function endFuturesRound() {
-    if (!fut.running) return;
+    if (!fut.running || !fut.token) return;
+    const token = fut.token;
+    fut.token = null;
     if (fut.pos) futClose('eod');
     stopFuturesLoop();
     fxDangerOff(true);
@@ -1948,7 +1989,7 @@
     dEl.className = 'res-big ' + (cashPnl >= 0 ? 'up-txt' : 'dn-txt');
 
     try {
-      const res = await GameAPI.submitFutures(fut.token, cashPnl);
+      const res = await GameAPI.submitFutures(token, cashPnl);
       me = res.player;
       updateHud();
       const cEl = $('fut-res-cash');
@@ -1984,6 +2025,17 @@
   $('btn-fut-close').addEventListener('click', () => futClose('manual'));
   $('btn-fut-start').addEventListener('click', () => { SFX.click(); startFuturesRound(); });
   $('btn-fut-retry').addEventListener('click', () => { SFX.click(); initFuturesScreen(); });
+
+  window.addEventListener('pagehide', () => {
+    settleFuturesOnExit({ keepalive: true, toast: false });
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') {
+      if (settleFuturesOnExit({ keepalive: true, toast: true })) {
+        initFuturesScreen();
+      }
+    }
+  });
 
 
   // =====================================================================

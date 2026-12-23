@@ -57,8 +57,12 @@ window.GameAPI = (function () {
     async startFutures() {
       return this.req('/api/futures/start', { method: 'POST', body: '{}' });
     }
-    async submitFutures(token, dollarPnl) {
-      return this.req('/api/futures/submit', { method: 'POST', body: JSON.stringify({ token, dollarPnl }) });
+    async submitFutures(token, dollarPnl, opts = {}) {
+      return this.req('/api/futures/submit', {
+        method: 'POST',
+        body: JSON.stringify({ token, dollarPnl }),
+        keepalive: !!(opts && opts.keepalive),
+      });
     }
     async getBoard() { return this.req('/api/board'); }
     async createPost(title, body) {
@@ -154,6 +158,8 @@ window.GameAPI = (function () {
   class SupabaseAdapter {
     constructor(url, key) {
       this.mode = 'supabase';
+      this.url = String(url || '').replace(/\/+$/, '');
+      this.key = key || '';
       this.code = localStorage.getItem(STORAGE_CODE_KEY) || '';
       this.sb = window.supabase.createClient(url, key, {
         realtime: { params: { eventsPerSecond: 30 } },
@@ -258,7 +264,33 @@ window.GameAPI = (function () {
       return this.rpc('paradise_start_futures', { p_code: this.code });
     }
 
-    async submitFutures(token, dollarPnl) {
+    async submitFutures(token, dollarPnl, opts = {}) {
+      if (opts && opts.keepalive) {
+        const headers = {
+          'Content-Type': 'application/json',
+          apikey: this.key,
+        };
+        if (this.key && this.key.split('.').length === 3) {
+          headers.Authorization = 'Bearer ' + this.key;
+        }
+        const res = await fetch(this.url + '/rest/v1/rpc/paradise_submit_futures', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            p_code: this.code,
+            p_token: token,
+            p_dollar_pnl: dollarPnl,
+          }),
+          keepalive: true,
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.message || data.error || '요청 실패 (' + res.status + ')');
+        if (data && data.player) {
+          this.me = data.player;
+          this.trackLobbyPresence();
+        }
+        return data;
+      }
       const res = await this.rpc('paradise_submit_futures', {
         p_code: this.code,
         p_token: token,
