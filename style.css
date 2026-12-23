@@ -432,6 +432,8 @@ canvas {
   box-shadow: inset 0 3px 0 rgba(255,255,255,0.22), inset 0 -2px 0 rgba(21,25,43,0.25);
   touch-action: none;
   user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 .vb-ctrl-btn:active { transform: translateY(3px); border-bottom-width: 3px; }
 .vb-tip-box {
@@ -501,7 +503,12 @@ canvas {
 .fut-bets { display: flex; gap: 6px; margin-bottom: 8px; }
 .fut-pct { flex: 1; background: #2c3657; border-color: #1a2138; }
 .fut-pct.sel { background: var(--gold); color: #382606; border-color: var(--gold-dark); }
-.fut-actions { display: flex; gap: 8px; }
+.fut-actions { display: flex; gap: 8px; align-items: stretch; }
+.fut-actions .px-btn { height: 88px; font-size: 16px; white-space: nowrap; padding-left: 4px; padding-right: 4px; }
+.fut-actions #btn-fut-close { flex: 1.5; font-size: 24px; background: #5a5a66; border-color: #3a3a44; filter: grayscale(.6) brightness(.8); pointer-events: none; }
+.fut-actions.haspos #btn-fut-close { background: #38b764; border-color: #237a42; filter: none; pointer-events: auto; box-shadow: 0 0 0 3px #a7f070; }
+.fut-actions.haspos #btn-fut-close.loss { background: #b8574a; border-color: #7e352c; box-shadow: 0 0 0 3px #e8a08a; }
+.fut-actions.haspos #btn-fut-long, .fut-actions.haspos #btn-fut-short { background: #5a5a66; border-color: #3a3a44; filter: grayscale(1) brightness(.7); pointer-events: none; }
 
 /* ---- Ranking ---- */
 .rank-list { display: flex; flex-direction: column; gap: 6px; }

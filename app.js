@@ -381,18 +381,19 @@
       const pal = MA.palette(myAvatarColorKey());
       const ids = SlimeHats.HATS.map((h) => h.id);
       const reel = [];
-      for (let i = 0; i < 26; i++) reel.push(ids[Math.floor(Math.random() * ids.length)]);
+      for (let i = 0; i < 34; i++) reel.push(ids[Math.floor(Math.random() * ids.length)]);
       reel.push(resultId);
       const SLOT = cv.height; // 한 칸 높이(px, 캔버스 좌표)
       const reelCv = document.createElement('canvas');
       reelCv.width = cv.width; reelCv.height = cv.height;
       const target = (reel.length - 1) * SLOT;
-      const dur = 2600;
+      const dur = 4200;
       const t0 = performance.now();
       let lastTick = -1;
       const step = (now) => {
         const t = Math.min(1, (now - t0) / dur);
-        const ease = 1 - Math.pow(1 - t, 3);
+        // 처음엔 빠르게 돌다가, 결과가 나오기 전에 점점 느려지면서 멈춤
+        const ease = 1 - Math.pow(1 - t, 4);
         const pos = target * ease;
         cx.clearRect(0, 0, cv.width, cv.height);
         const base = Math.floor(pos / SLOT);
@@ -883,21 +884,49 @@
   }
 
   // Touch & mouse controls for volleyball
+  // 모바일에서 스크롤/선택 동작이 떼는 순간을 삼켜도 방향이 눌린 채로 남지 않게 여러 해제 신호를 모두 받는다.
+  const vbHeldPointers = {}; // key -> pointerId
+  function vbReleaseKey(key) {
+    delete vbHeldPointers[key];
+    if (vbInput[key]) { vbInput[key] = false; sendVbInput(); }
+  }
+  function vbReleaseAll() {
+    let changed = false;
+    ['left', 'right', 'jump', 'spike'].forEach((k) => { delete vbHeldPointers[k]; if (vbInput[k]) { vbInput[k] = false; changed = true; } });
+    if (changed) sendVbInput();
+  }
   document.querySelectorAll('[data-vb-key]').forEach((btn) => {
     const key = btn.dataset.vbKey;
-    const down = (e) => {
+    btn.addEventListener('pointerdown', (e) => {
       e.preventDefault();
+      try { btn.setPointerCapture(e.pointerId); } catch (_) {}
+      vbHeldPointers[key] = e.pointerId;
       if (!vbInput[key]) { vbInput[key] = true; sendVbInput(); }
-    };
+    });
     const up = (e) => {
-      e.preventDefault();
-      if (vbInput[key]) { vbInput[key] = false; sendVbInput(); }
+      if (e && e.cancelable) e.preventDefault();
+      vbReleaseKey(key);
     };
-    btn.addEventListener('pointerdown', down);
     btn.addEventListener('pointerup', up);
-    btn.addEventListener('pointerleave', up);
     btn.addEventListener('pointercancel', up);
+    btn.addEventListener('lostpointercapture', up);
+    btn.addEventListener('touchend', up, { passive: false });
+    btn.addEventListener('touchcancel', up, { passive: false });
+    btn.addEventListener('contextmenu', (e) => e.preventDefault());
+    // 손가락이 버튼 밖으로 나가서 떼는 경우 (캡처가 안 된 브라우저 대비)
+    btn.addEventListener('pointerleave', (e) => {
+      if (vbHeldPointers[key] !== undefined && !btn.hasPointerCapture?.(e.pointerId)) vbReleaseKey(key);
+    });
   });
+  window.addEventListener('pointerup', (e) => {
+    Object.keys(vbHeldPointers).forEach((k) => { if (vbHeldPointers[k] === e.pointerId) vbReleaseKey(k); });
+  });
+  window.addEventListener('pointercancel', (e) => {
+    Object.keys(vbHeldPointers).forEach((k) => { if (vbHeldPointers[k] === e.pointerId) vbReleaseKey(k); });
+  });
+  window.addEventListener('touchend', () => { if (!window.PointerEvent) vbReleaseAll(); }, { passive: true });
+  window.addEventListener('blur', vbReleaseAll);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) vbReleaseAll(); });
 
   // Keyboard controls for volleyball
   const KEY_MAP = {
@@ -1287,7 +1316,7 @@
 
   $('btn-fut-to-quiz').addEventListener('click', () => {
     SFX.click();
-    openSubGame('quiz');
+    openSubGame('jump');
   });
 
   $('btn-fut-back').addEventListener('click', () => {
@@ -1322,6 +1351,7 @@
 
   function futEnter(dir) {
     if (!fut.running) return;
+    if (fut.pos) return; // 포지션 중엔 롱/숏 못 누름 (익절/손절로만 정리)
     if (fut.pos) {
       if (fut.pos.dir === dir) return;
       futClose('flip');
@@ -1670,6 +1700,17 @@
       badge.classList.add('hide');
     }
 
+    // 바나나스닥처럼: 포지션 없을 땐 익절/손절 버튼 못 누름, 포지션 있으면 롱/숏 못 누름
+    const acts = document.querySelector('.fut-actions');
+    const cl = $('btn-fut-close');
+    const hp = !!fut.pos;
+    acts.classList.toggle('haspos', hp);
+    cl.disabled = !hp;
+    const lb = hp && futUpnl() < 0 ? '손절' : '익절';
+    if (cl.textContent !== lb) { cl.textContent = lb; cl.classList.toggle('loss', lb === '손절'); }
+    $('btn-fut-long').disabled = hp;
+    $('btn-fut-short').disabled = hp;
+
     const mood = cashPnl > fut.startCash * 0.1 ? 'up' : cashPnl < -fut.startCash * 0.1 ? 'dn' : fut.mood;
     PixelArt.drawFuturesMascot($('fut-mascot'), mood);
   }
@@ -1753,7 +1794,7 @@
         $('stack-best-badge').textContent = '최고 ' + best + '층';
         $('stack-result').classList.remove('hide');
         if (isNew) SFX.ok();
-        // 캐쉬: 쌓은 층수 × 1
+        // 캐쉬: 쌓은 층수 × 3
         const cashEl = $('stack-res-cash');
         cashEl.textContent = '';
         cashEl.classList.add('hide');
@@ -1780,7 +1821,18 @@
         $('newstaff-best-badge').textContent = '최고 ' + r.best + '점';
         $('newstaff-result').classList.remove('hide');
         if (r.isNew) SFX.ok();
-        try { await GameAPI.submitNewstaff(r.score); } catch (err) {}
+        const cashEl = $('newstaff-res-cash');
+        cashEl.textContent = '';
+        cashEl.classList.add('hide');
+        try {
+          const res = await GameAPI.submitNewstaff(r.score, r.perfects, r.hits);
+          if (res && res.player && typeof res.cashDelta === 'number') {
+            me = res.player;
+            updateHud();
+            cashEl.textContent = '+₩' + res.cashDelta;
+            cashEl.classList.remove('hide');
+          }
+        } catch (err) {}
       },
     });
     $('btn-stack-back').addEventListener('click', () => { SFX.click(); openGamesHub(); });
@@ -2094,9 +2146,7 @@
       $('vb-p2-name').textContent = vbP2Name + (vbSide === 2 ? ' (나)' : '');
       $('vb-s1').textContent = '0';
       $('vb-s2').textContent = '0';
-      $('vb-daily-note').textContent = msg.dailyCount >= msg.dailyLimit
-        ? '이 상대와는 오늘 보상 5판을 다 채웠어 (연습 대전, 캐쉬 없음)'
-        : '오늘 이 상대와의 보상 판수: ' + msg.dailyCount + ' / ' + msg.dailyLimit;
+      $('vb-daily-note').textContent = '이기면 +₩200, 지면 보상 없음';
       $('vb-controls').classList.toggle('hide', vbSide === 0);
       $('vb-lobby').classList.add('hide');
       $('vb-waiting').classList.add('hide');
@@ -2136,9 +2186,7 @@
       else if (iLost) myDelta = s.loserDelta || 0;
 
       $('vb-res-cash').textContent = '+₩' + myDelta;
-      $('vb-res-note').textContent = s.dailyCapReached
-        ? '같은 상대와는 하루 5판까지만 캐쉬를 받을 수 있어.'
-        : '오늘 이 상대와 보상 판수: ' + (s.dailyCount || 0) + ' / 5';
+      $('vb-res-note').textContent = iWon ? '승리 보상 +₩200' : '지면 보상은 없어. 다음 판에 이겨보자!';
 
       GameAPI.getMe().then((r) => { me = r.player; updateHud(); }).catch(() => {});
       if (iWon) SFX.ok(); else SFX.no();

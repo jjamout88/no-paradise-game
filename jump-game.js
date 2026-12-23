@@ -7,7 +7,7 @@ window.JumpGame = (function () {
   const PLAYER_X = 84;         // 화면에서 플레이어 위치
   const PW = 30, PH = 28;       // 충돌 박스
   const GRAV = 2300;
-  const JUMP_V = -800;         // 최고 높이 약 139px, 체공 약 0.70초
+  const JUMP_V = -640;         // 최고 높이 약 89px (전 139px), 체공 약 0.56초
   const COYOTE = 0.09, BUFFER = 0.12;
   const BEST_KEY = 'npwwr_best_jump';
 
@@ -18,7 +18,8 @@ window.JumpGame = (function () {
   function getBest() { try { return Number(localStorage.getItem(bestKey()) || 0) || 0; } catch (_) { return 0; } }
   function setBest(v) { try { localStorage.setItem(bestKey(), String(v)); } catch (_) {} }
 
-  function speedAt(m) { return Math.min(470, 270 + m * 1.5); }
+  // 달릴수록 점점 더 빨라짐
+  function speedAt(m) { return Math.min(880, 280 + m * 0.8); }
 
   function reset() {
     G.state = 'ready';
@@ -30,6 +31,7 @@ window.JumpGame = (function () {
     G.onGround = true;
     G.coyote = 0; G.buffer = 0;
     G.plats = [{ x: -200, w: 200 + 520 }];
+    G.allPlats = [{ x: -200, w: 720 }]; G.allSpikes = [];
     G.spikes = [];
     G.coinList = [];
     G.parts = [];
@@ -49,53 +51,57 @@ window.JumpGame = (function () {
   function meters() { return Math.floor(G.dist / PX_PER_M); }
 
   // 장애물 생성: 난이도(거리)에 따라 구덩이·가시가 늘고 넓어짐
+  // 공정성: 모든 구간은 점프 한 번으로 넘을 수 있게, 점프 거리(체공 거리)의 비율로 폭을 정하고
+  //        가시 앞뒤에는 달리고 다시 점프할 수 있는 여유 거리를 둔다.
+  function jumpDistAt(sp) { return sp * (2 * -JUMP_V / GRAV); }
   function generate() {
     while (G.nextX < G.dist + W + 400) {
       const m = G.nextX / PX_PER_M;
-      const d = Math.min(1, m / 600);           // 0 → 1 (600M에서 최고 난이도)
+      const d = Math.min(1, m / 700);
       const sp = speedAt(m);
-      const airDist = sp * (2 * -JUMP_V / GRAV); // 점프 한 번에 가는 거리
+      const jd = jumpDistAt(sp);
       const roll = Math.random();
       const gapChance = 0.30 + d * 0.18;
-      let segLen;
-      if (roll < gapChance && G.sinceGap >= 0) {
-        // 구덩이
-        const maxGap = airDist * (0.42 + d * 0.2);
-        const gap = Math.round(rnd(airDist * 0.30, maxGap));
+      if (roll < gapChance) {
+        // 구덩이: 점프 거리의 30~50%
+        const gap = Math.round(rnd(jd * 0.30, jd * (0.42 + d * 0.08)));
         G.nextX += gap;
-        segLen = ri(150, 230) - Math.round(d * 40);
-        G.plats.push({ x: G.nextX, w: segLen });
-        // 구덩이 위 코인 (점프 궤적 근처)
-        if (Math.random() < 0.75) G.coinList.push({ x: G.nextX - gap / 2, y: GROUND_Y - 78 - rnd(0, 25), got: false });
-        // 착지 직후 가시 (가끔)
-        if (m > 60 && Math.random() < 0.25 + d * 0.25 && segLen > 150) addSpike(G.nextX + segLen - 60, 1);
+        // 착지 뒤 다음 장애물까지 여유
+        const segLen = Math.round(jd * rnd(0.62, 0.95));
+        G.plats.push({ x: G.nextX, w: segLen }); G.allPlats.push({ x: G.nextX, w: segLen });
+        if (Math.random() < 0.75) G.coinList.push({ x: G.nextX - gap / 2, y: GROUND_Y - 62 - rnd(0, 18), got: false });
         G.nextX += segLen;
       } else {
-        segLen = ri(170, 280) - Math.round(d * 50);
-        G.plats.push({ x: G.nextX, w: segLen });
         const r2 = Math.random();
+        const n = (m > 150 && Math.random() < 0.25 + d * 0.35) ? 2 : 1;
         if (r2 < 0.62) {
-          const n = (m > 120 && Math.random() < 0.25 + d * 0.35) ? 2 : 1;
-          const sx = G.nextX + rnd(50, Math.max(60, segLen - 50 - n * 22));
-          addSpike(sx, n);
-          if (Math.random() < 0.7) G.coinList.push({ x: sx + n * 11, y: GROUND_Y - 92, got: false });
-        } else if (r2 < 0.85) {
-          // 바닥 코인 줄
-          for (let i = 0; i < 3; i++) G.coinList.push({ x: G.nextX + 40 + i * 30, y: GROUND_Y - 26, got: false });
+          // 가시: 앞쪽 도움닫기 + 뒤쪽 착지 여유
+          const runUp = Math.round(jd * 0.45);
+          const land = Math.round(jd * 0.50);
+          const segLen = runUp + n * 22 + land;
+          G.plats.push({ x: G.nextX, w: segLen }); G.allPlats.push({ x: G.nextX, w: segLen });
+          addSpike(G.nextX + runUp, n);
+          if (Math.random() < 0.7) G.coinList.push({ x: G.nextX + runUp + n * 11, y: GROUND_Y - 70, got: false });
+          G.nextX += segLen;
         } else {
-          G.coinList.push({ x: G.nextX + segLen / 2, y: GROUND_Y - 100, got: false });
+          const segLen = Math.round(jd * rnd(0.6, 0.9));
+          G.plats.push({ x: G.nextX, w: segLen }); G.allPlats.push({ x: G.nextX, w: segLen });
+          if (r2 < 0.85) {
+            for (let i = 0; i < 3; i++) G.coinList.push({ x: G.nextX + segLen * 0.3 + i * 30, y: GROUND_Y - 26, got: false });
+          } else {
+            G.coinList.push({ x: G.nextX + segLen / 2, y: GROUND_Y - 76, got: false });
+          }
+          G.nextX += segLen;
         }
-        G.nextX += segLen;
       }
     }
-    // 지나간 것 정리
     G.plats = G.plats.filter((p) => p.x + p.w > G.dist - 60);
     G.spikes = G.spikes.filter((s) => s.x + s.w > G.dist - 60);
     G.coinList = G.coinList.filter((c) => c.x > G.dist - 60);
   }
 
   function addSpike(x, n) {
-    G.spikes.push({ x, w: n * 22 });
+    G.spikes.push({ x, w: n * 22 }); G.allSpikes.push({ x, w: n * 22 });
   }
 
   function groundUnder(worldX) {
@@ -248,8 +254,8 @@ window.JumpGame = (function () {
       const ch = grid[j][i];
       if (ch === '.' || !pal[ch]) continue;
       ctx.fillStyle = pal[ch];
-      ctx.fillRect(Math.round(x + i * 2), Math.round(y + j * 2), 2, 2);
-    }    if (window.SlimeHats) SlimeHats.drawOnSprite(ctx, SlimeHats.resolveHat(p || { id: 'me' }), grid, x, y, 2, false);
+      ctx.fillRect(Math.round(x + (gw - 1 - i) * 2), Math.round(y + j * 2), 2, 2); // 오른쪽으로 달리니까 오른쪽을 보게 뒤집음
+    }    if (window.SlimeHats) SlimeHats.drawOnSprite(ctx, SlimeHats.resolveHat(p || { id: 'me' }), grid, x, y, 2, true);
   }
 
   function draw() {
@@ -354,6 +360,10 @@ window.JumpGame = (function () {
     },
     stop() { running = false; cancelAnimationFrame(raf); },
     getBest,
+    extend(px) { const keep = G.dist; G.dist = px; generate(); G.dist = keep; return G.nextX; },
+    course() { return { allPlats: G.allPlats, allSpikes: G.allSpikes, plats: G.plats.map((p) => ({ x: p.x, w: p.w })), spikes: G.spikes.map((s) => ({ x: s.x, w: s.w })), nextX: G.nextX }; },
+    consts: { GRAV, JUMP_V, GROUND_Y, PLAYER_X, PW, PH, PX_PER_M, COYOTE, BUFFER },
+    speedAt,
     debug() {
       return {
         state: G.state, meters: meters(), coins: G.coins, speed: G.speed, py: G.py, onGround: G.onGround,

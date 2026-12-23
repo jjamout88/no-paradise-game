@@ -76,7 +76,7 @@
           </div>
 
           <div class="office-quick-grid">
-            <button class="quick-card" data-go-game="quiz" type="button">
+            <button class="quick-card hide" data-go-game="quiz" type="button">
               <span class="qc-icon">🔤</span>
               <span class="qc-name">초성퀴즈</span>
               <span class="qc-sub">정답×₩10</span>
@@ -84,7 +84,7 @@
             <button class="quick-card" data-go-game="volleyball" type="button">
               <span class="qc-icon">🏐</span>
               <span class="qc-name">도트배구</span>
-              <span class="qc-sub">승 50 / 패 10</span>
+              <span class="qc-sub">승 ₩200</span>
             </button>
             <button class="quick-card" data-go-game="futures" type="button">
               <span class="qc-icon">📈</span>
@@ -122,7 +122,7 @@
               <button class="px-btn btn-warn full" type="button">선물 입장</button>
             </div>
 
-            <div class="game-card" data-open-game="quiz">
+            <div class="game-card hide" data-open-game="quiz">
               <div class="gc-head">
                 <span class="gc-title">3. 회사이름 초성퀴즈</span>
                 <span class="gc-tag">혼자서 · 언제든</span>
@@ -136,7 +136,7 @@
                 <span class="gc-title">4. 도트배구 (1v1 실시간)</span>
                 <span class="gc-tag tag-teal">실시간 대전</span>
               </div>
-              <p class="gc-desc">7점 선승 (듀스 없음). 이기면 ₩50, 지면 ₩10! 같은 상대와는 하루 5판까지 보상.</p>
+              <p class="gc-desc">7점 선승 (듀스 없음). 이기면 ₩200! (지면 보상 없음)</p>
               <button class="px-btn btn-accent full" type="button">배구 대기실 입장</button>
             </div>
 
@@ -234,7 +234,7 @@
               <div id="vb-room-list" class="vb-room-list">
                 <p class="small-muted">열린 방이 없어. 방을 만들어 상대를 기다려봐!</p>
               </div>
-              <p class="small-muted mt8">※ 2명이 같은 서버에 접속해 방을 만들고 참가하면 실시간 1v1 대전이 시작돼. (승 +₩50 / 패 +₩10, 같은 상대 하루 5판 보상)</p>
+              <p class="small-muted mt8">※ 2명이 같은 서버에 접속해 방을 만들고 참가하면 실시간 1v1 대전이 시작돼. (이기면 +₩200, 지면 보상 없음)</p>
             </div>
 
             <!-- 대기 중 화면 -->
@@ -278,7 +278,7 @@
             <div id="vb-result" class="panel center-box hide">
               <div id="vb-res-title" class="res-big">승리!</div>
               <div id="vb-res-score" class="quiz-rule">15 : 10</div>
-              <div id="vb-res-cash" class="res-cash">+₩50</div>
+              <div id="vb-res-cash" class="res-cash">+₩0</div>
               <div id="vb-res-note" class="res-note"></div>
               <button id="btn-vb-lobby-return" class="px-btn btn-primary mt8" type="button">대기실로 돌아가기</button>
             </div>
@@ -295,8 +295,8 @@
             <!-- 캐쉬 0 차단 화면 -->
             <div id="fut-zero-block" class="panel center-box hide">
               <div class="res-big">캐쉬가 0이야!</div>
-              <p class="quiz-rule">캐쉬가 0일 때는 선물투자를 할 수 없어.<br>초성퀴즈로 캐쉬를 다시 벌어와!</p>
-              <button id="btn-fut-to-quiz" class="px-btn btn-primary" type="button">초성퀴즈 하러 가기</button>
+              <p class="quiz-rule">캐쉬가 0일 때는 선물투자를 할 수 없어.<br>슬라임 점프로 캐쉬를 다시 벌어와!</p>
+              <button id="btn-fut-to-quiz" class="px-btn btn-primary" type="button">슬라임 점프 하러 가기</button>
             </div>
 
             <!-- 준비 화면 -->
@@ -343,7 +343,7 @@
               </div>
               <div class="fut-actions">
                 <button id="btn-fut-long" class="px-btn btn-long" type="button">롱 (매수)</button>
-                <button id="btn-fut-close" class="px-btn btn-sub" type="button">청산</button>
+                <button id="btn-fut-close" class="px-btn btn-sub" type="button" disabled>익절</button>
                 <button id="btn-fut-short" class="px-btn btn-short" type="button">숏 (매도)</button>
               </div>
             </div>
@@ -375,7 +375,7 @@
                 <div class="sg-res-best" id="stack-res-best"></div>
                 <div class="sg-res-detail" id="stack-res-detail"></div>
                 <div class="res-cash hide" id="stack-res-cash"></div>
-                <div class="res-note">쌓은 층수만큼 캐쉬를 받아 (1층 = 1캐쉬). 최고 기록은 이 기기에만 저장돼.</div>
+                <div class="res-note">쌓은 층수 × ₩3을 받아 (1층 = ₩3). 최고 기록은 이 기기에만 저장돼.</div>
                 <div class="row gap8 full mt8">
                   <button id="btn-stack-retry" class="px-btn btn-warn flex1" type="button">한 판 더</button>
                   <button class="px-btn btn-sub flex1 btn-back-hub" type="button">미니게임 목록</button>
@@ -398,7 +398,8 @@
                 <div class="res-big" id="newstaff-res-score">0점</div>
                 <div class="sg-res-best" id="newstaff-res-best"></div>
                 <div class="sg-res-detail" id="newstaff-res-detail"></div>
-                <div class="res-note">캐쉬 보상은 아직 정하지 않았어. 최고 점수는 랭킹에 올라가.</div>
+                <div class="res-cash hide" id="newstaff-res-cash"></div>
+                <div class="res-note">퍼펙트 1번 = ₩50, 그냥 맞히면 ₩10. 목숨은 1개!</div>
                 <div class="row gap8 full mt8">
                   <button id="btn-newstaff-retry" class="px-btn btn-warn flex1" type="button">한 판 더</button>
                   <button class="px-btn btn-sub flex1 btn-back-hub" type="button">미니게임 목록</button>
@@ -437,7 +438,7 @@
           <h2 class="sec-title">🏆 사무실 랭킹</h2>
           <div class="seg-tabs mb8 rank-tabs">
             <button id="rank-tab-cash" class="seg-btn active" type="button" data-rank="cash">누적 캐쉬</button>
-            <button id="rank-tab-quiz" class="seg-btn" type="button" data-rank="quiz">초성퀴즈</button>
+            <button id="rank-tab-quiz" class="seg-btn hide" type="button" data-rank="quiz">초성퀴즈</button>
             <button class="seg-btn" type="button" data-rank="newstaff">신입 빠따</button>
             <button class="seg-btn" type="button" data-rank="futures">선물투자</button>
             <button class="seg-btn" type="button" data-rank="stack">끝없이 쌓기</button>

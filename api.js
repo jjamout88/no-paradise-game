@@ -51,8 +51,8 @@ window.GameAPI = (function () {
     async submitStack(floors) {
       return this.req('/api/stack/submit', { method: 'POST', body: JSON.stringify({ floors }) });
     }
-    async submitNewstaff(score) {
-      return this.req('/api/newstaff/submit', { method: 'POST', body: JSON.stringify({ score }) });
+    async submitNewstaff(score, perfects, hits) {
+      return this.req('/api/newstaff/submit', { method: 'POST', body: JSON.stringify({ score, perfects, hits }) });
     }
     async startFutures() {
       return this.req('/api/futures/start', { method: 'POST', body: '{}' });
@@ -227,9 +227,14 @@ window.GameAPI = (function () {
       }
     }
 
-    async submitNewstaff(score) {
+    async submitNewstaff(score, perfects, hits) {
       try {
-        const res = await this.rpc('paradise_submit_newstaff', { p_code: this.code, p_score: Math.max(0, Math.floor(Number(score) || 0)) });
+        const res = await this.rpc('paradise_submit_newstaff_reward', {
+          p_code: this.code,
+          p_score: Math.max(0, Math.floor(Number(score) || 0)),
+          p_perfects: Math.max(0, Math.floor(Number(perfects) || 0)),
+          p_hits: Math.max(0, Math.floor(Number(hits) || 0)),
+        });
         if (res && res.player) {
           this.me = res.player;
           this.trackLobbyPresence();

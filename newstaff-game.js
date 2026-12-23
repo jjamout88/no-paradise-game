@@ -10,7 +10,7 @@ window.NewStaffGame = (function () {
   const PERF_BASE = 0.02, GOOD_BASE = 0.11;
   const WIN = 1.0;
   const PERF = PERF_BASE * WIN * WIN, GOOD = GOOD_BASE * WIN;
-  const LIVES = 3;
+  const LIVES = 1;   // 한 목숨: 한 번 놓치면 끝
 
   let cv = null, ctx = null, raf = 0, last = 0, running = false, hooks = {};
   const G = {};
@@ -534,7 +534,7 @@ window.NewStaffGame = (function () {
     G.combo = 0;
     G.shake = 3;
     if (window.SFX && SFX.batMiss) SFX.batMiss();
-    say(swung ? '헛스윙!' : '놓쳤다!', '#8fb4ee', 2, (timing ? timing + ' · ' : '') + '남은 기회 ' + Math.max(0, G.lives));
+    say(swung ? '헛스윙!' : '놓쳤다!', '#8fb4ee', 2, (timing ? timing + ' · ' : '') + '게임 끝!');
     G.missFly = G.staff ? { kind: G.staff.kind, t: G.staff.t, s: G.staff } : null;
     G.staff = null;
     G.phase = 'result'; G.pt = 0;
@@ -1226,7 +1226,7 @@ window.NewStaffGame = (function () {
     const hw = ctx.measureText(hud).width + 16;
     ctx.fillRect(Math.round(180 - hw / 2), 8, Math.round(hw), 22);
     ctx.fillStyle = '#fff8e6'; ctx.fillText(hud, 180, 24);
-    // 남은 기회 (커피잔)
+    // 남은 목숨 (커피잔)
     for (let i = 0; i < LIVES; i++) {
       const x = W - 30 - i * 24, y = 12;
       const on = i < G.lives;
@@ -1259,7 +1259,7 @@ window.NewStaffGame = (function () {
       ctx.font = 'bold 15px DungGeunMo, monospace';
       ctx.fillStyle = '#fff8e6';
       ctx.fillText('신입사원이 날아오면', W / 2, 244);
-      ctx.fillText('타이밍 맞춰 화면을 탭! (기회 3번)', W / 2, 266);
+      ctx.fillText('타이밍 맞춰 화면을 탭! (목숨 1개)', W / 2, 266);
       ctx.fillStyle = '#f7d560';
       ctx.fillText('탭해서 시작', W / 2, 290);
     }

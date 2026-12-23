@@ -28,41 +28,41 @@ window.SlimeHats = (function () {
     { id: 'cone_pink', name: '분홍 꼬깔모자', rank: 'normal', sink: 1,
       pal: { o: '#8a2a55', a: '#ff86b4', b: '#e05a90', y: '#ffffff', w: '#ffe0ec' },
       g: ['.......oo.......', '......owwo......', '.....oaaaao.....', '.....oyyyyo.....', '....oayyyy ao...'.replace(' ', 'a'), '....oby yybo....'.replace(' ', 'y'), '...oaayyyyaao...', '...obbbbbbbbo...', '..oooooooooooo..'] },
-    { id: 'hood_red', name: '빨간 두건', rank: 'normal', sink: 1,
+    { id: 'hood_red', name: '빨간 두건', rank: 'normal', sink: 1, anchor: 5,
       pal: { o: '#7a1c2a', a: '#d63a4a', b: '#a82838', w: '#ffe6e6' },
-      g: ['...oooooooooo...', '..oaaaaaaaaaao..', '.oawwaaaaaa aaob'.replace(' ', 'a'), '.oaaaaaaaaaaaobb', '.oooooooooooooob', '.............obb', '..............ob'] },
-    { id: 'hood_blue', name: '파란 두건', rank: 'normal', sink: 1,
+      g: ['.....oooooo.....', '...ooaaaaaaoo...', '..oaaaaaaaaaao..', '.oaawwaaaaaaaao.', '.oaaaaaaaaaaaao.', 'oaaaaaaaaaaaaaao', 'oaa..........aao', 'oab..........bao', 'oab..........bao', '.oo..........oo.'] },
+    { id: 'hood_blue', name: '파란 두건', rank: 'normal', sink: 1, anchor: 5,
       pal: { o: '#1d3a78', a: '#3f74d6', b: '#2c58a8', w: '#dfeaff' },
-      g: ['...oooooooooo...', '..oaaaaaaaaaao..', '.oawwaaaaaaaaobb', '.oaaaaaaaaaaaobb', '.oooooooooooooob', '.............obb', '..............ob'] },
-    { id: 'hood_green', name: '초록 두건', rank: 'normal', sink: 1,
+      g: ['.....oooooo.....', '...ooaaaaaaoo...', '..oaaaaaaaaaao..', '.oaawwaaaaaaaao.', '.oaaaaaaaaaaaao.', 'oaaaaaaaaaaaaaao', 'oaa..........aao', 'oab..........bao', 'oab..........bao', '.oo..........oo.'] },
+    { id: 'hood_green', name: '초록 두건', rank: 'normal', sink: 1, anchor: 5,
       pal: { o: '#1f5a34', a: '#4fae62', b: '#358446', w: '#e0ffe8' },
-      g: ['...oooooooooo...', '..oaaaaaaaaaao..', '.oawwaaaaaaaaobb', '.oaaaaaaaaaaaobb', '.oooooooooooooob', '.............obb', '..............ob'] },
-    { id: 'hood_yellow', name: '노란 두건', rank: 'normal', sink: 1,
+      g: ['.....oooooo.....', '...ooaaaaaaoo...', '..oaaaaaaaaaao..', '.oaawwaaaaaaaao.', '.oaaaaaaaaaaaao.', 'oaaaaaaaaaaaaaao', 'oaa..........aao', 'oab..........bao', 'oab..........bao', '.oo..........oo.'] },
+    { id: 'hood_yellow', name: '노란 두건', rank: 'normal', sink: 1, anchor: 5,
       pal: { o: '#8a6410', a: '#f2c43a', b: '#c89a1e', w: '#fff6c8' },
-      g: ['...oooooooooo...', '..oaaaaaaaaaao..', '.oawwaaaaaaaaobb', '.oaaaaaaaaaaaobb', '.oooooooooooooob', '.............obb', '..............ob'] },
+      g: ['.....oooooo.....', '...ooaaaaaaoo...', '..oaaaaaaaaaao..', '.oaawwaaaaaaaao.', '.oaaaaaaaaaaaao.', 'oaaaaaaaaaaaaaao', 'oaa..........aao', 'oab..........bao', 'oab..........bao', '.oo..........oo.'] },
     { id: 'cap_red', name: '빨간 야구모자', rank: 'normal', sink: 2,
       pal: { o: '#7a1f24', a: '#e0413f', b: '#b62d31', w: '#fff3e0' },
       g: ['.....oooooo.....', '...ooaaaaaaoo...', '..oaaawwaaaaao..', '.oaawwwaaaaaao..', '.oaaaaaaaaaaao..', 'obbbbbbbbbbbbboo', '.ooooooooooooooo'] },
     { id: 'bunny_ears', name: '하얀 토끼 귀', rank: 'normal', sink: 1,
       pal: { o: '#8a6a7a', a: '#fff4f6', b: '#ffb3c6' },
-      g: ['...oo....oo.....', '..oabo..obao....', '..oabo..obao....', '..oabo..obao....', '..oabo..obao....', '..oabboobbabo...', '...oooooooo.....'] },
+      g: ['....oo....oo....', '...oabo..obao...', '...oabo..obao...', '...oabo..obao...', '...oabo..obao...', '...oabboobbabo..', '....oooooooo....'] },
     { id: 'bunny_ears_pink', name: '분홍 토끼 귀', rank: 'normal', sink: 1,
       pal: { o: '#8a3a5a', a: '#ffb3cc', b: '#f06a9a' },
-      g: ['...oo....oo.....', '..oabo..obao....', '..oabo..obao....', '..oabo..obao....', '..oabo..obao....', '..oabboobbabo...', '...oooooooo.....'] },
+      g: ['....oo....oo....', '...oabo..obao...', '...oabo..obao...', '...oabo..obao...', '...oabo..obao...', '...oabboobbabo..', '....oooooooo....'] },
     { id: 'bunny_ears_gray', name: '회색 토끼 귀', rank: 'rare', sink: 1,
       pal: { o: '#4a4a62', a: '#c8ccdc', b: '#ffb3c6' },
-      g: ['...oo....oo.....', '..oabo..obao....', '..oabo..obao....', '..oabo..obao....', '..oabo..obao....', '..oabboobbabo...', '...oooooooo.....'] },
+      g: ['....oo....oo....', '...oabo..obao...', '...oabo..obao...', '...oabo..obao...', '...oabo..obao...', '...oabboobbabo..', '....oooooooo....'] },
 
     // ---------- 희귀 (8) ----------
     { id: 'cone_purple', name: '보라 별 꼬깔모자', rank: 'rare', sink: 1,
       pal: { o: '#3a2666', a: '#8a5ad0', b: '#6840a8', y: '#ffe070', w: '#efe4ff' },
       g: ['.......oo.......', '......oyyo......', '.....oaaaao.....', '.....oayyao.....', '....oaayyaao....', '....oby yybo....'.replace(' ', 'a'), '...oayyyyyyao...', '...obbbbbbbbo...', '..oooooooooooo..'] },
-    { id: 'hood_purple', name: '보라 두건', rank: 'rare', sink: 1,
+    { id: 'hood_purple', name: '보라 두건', rank: 'rare', sink: 1, anchor: 5,
       pal: { o: '#3a2666', a: '#8a5ad0', b: '#6840a8', w: '#efe4ff' },
-      g: ['...oooooooooo...', '..oawawawawwao..', '.oaawawawawaaobb', '.oooooooooooooob', '.............obb', '..............ob'] },
-    { id: 'hood_black', name: '닌자 두건', rank: 'rare', sink: 1,
+      g: ['.....oooooo.....', '...ooabababoo...', '..oabababababo..', '.oababababababo.', '.oaaaaaaaaaaaao.', 'oaaaaaaaaaaaaaao', 'oaa..........aao', 'oab..........bao', 'oab..........bao', '.oo..........oo.'] },
+    { id: 'hood_black', name: '닌자 두건', rank: 'rare', sink: 1, anchor: 5,
       pal: { o: '#1e2238', a: '#3a4060', b: '#2a2e48', w: '#c8cede' },
-      g: ['...oooooooooo...', '..oaaaaaa aaaaao'.replace(' ', 'a'), '.oaaaaaawwaaaaob', '.oaaaaaaaaaaaaob', '.ooooooooooooobb', '.............obb', '..............ob'] },
+      g: ['.....oooooo.....', '...ooaaaaaaoo...', '..oaaaaaaaaaao..', '.oaaaaaawwaaaao.', '.oaaaaaaaaaaaao.', 'oaaaaaaaaaaaaaao', 'oaa..........aao', 'oab..........bao', 'oab..........bao', '.oo..........oo.'] },
     { id: 'beanie_blue', name: '파란 비니', rank: 'rare', sink: 2,
       pal: { o: '#1f3d78', a: '#3f74d6', b: '#2f57a8', w: '#dfeaff' },
       g: ['......owwo......', '.....owwwwo.....', '....oobbbboo....', '...oaaaaaaaao...', '..oabababababo..', '..oaaaaaaaaaao..', '..obbbbbbbbbbo..', '..oooooooooooo..'] },
@@ -71,7 +71,7 @@ window.SlimeHats = (function () {
       g: ['.....oooooo.....', '....oaaaaaao....', '...oaarrrrrao...', '...oarrrrrrao...', '.ooaaaaaaaaaaoo.', 'oabbbbbbbbbbbbao', '.oooooooooooooo.'] },
     { id: 'santa', name: '산타 모자', rank: 'rare', sink: 2,
       pal: { o: '#7a1c22', a: '#e23a3a', b: '#b82830', w: '#fff8f0' },
-      g: ['...........ooo..', '..........owwwo.', '.......oooowwo..', '.....ooaaaaao...', '...ooaaaaaaao...', '..oaaaaaaaao....', '.oaaaaaaaao.....', 'owwwwwwwwwwwo...', 'owwwwwwwwwwwo...', '.oooooooooooo...'] },
+      g: ['............ooo.', '...........owwwo', '........oooowwo.', '......ooaaaaao..', '....ooaaaaaaao..', '...oaaaaaaaao...', '..oaaaaaaaao....', '.owwwwwwwwwwwo..', '.owwwwwwwwwwwo..', '..oooooooooooo..'] },
     { id: 'chef', name: '요리사 모자', rank: 'rare', sink: 2,
       pal: { o: '#7a7a90', a: '#ffffff', b: '#dcdcea' },
       g: ['....ooo..ooo....', '..ooaaaooaaaoo..', '.oaaaaaaaaaaaao.', '.oaaaaaaaaaaaao.', '..oaaaaaaaaaao..', '..obbbbbbbbbbo..', '..oooooooooooo..'] },
@@ -80,9 +80,9 @@ window.SlimeHats = (function () {
     { id: 'cone_rainbow', name: '무지개 꼬깔모자', rank: 'epic', sink: 1,
       pal: { o: '#5a3a78', a: '#ff6a6a', b: '#ffb84a', y: '#ffe860', g: '#5ad07a', s: '#5aa8f0', p: '#b07af0', w: '#ffffff' },
       g: ['.......oo.......', '......owwo......', '.....oaaaao.....', '.....obbbbo.....', '....oyyyyyyo....', '....oggggggo....', '...osssssssso...', '...oppppppppo...', '..oooooooooooo..'] },
-    { id: 'hood_gold', name: '황금 두건', rank: 'epic', sink: 1,
+    { id: 'hood_gold', name: '황금 두건', rank: 'epic', sink: 1, anchor: 5,
       pal: { o: '#8a5a10', a: '#ffd23a', b: '#e0a81e', w: '#fff6c0' },
-      g: ['...oooooooooo...', '..oawwaaaaaaao..', '.oawaaaaaaaaaabb', '.oaaaaaaaaaaaabb', '.ooooooooooooobb', '.............obb', '..............ob'] },
+      g: ['.....oooooo.....', '...ooaaaaaaoo...', '..oaaaaaaaaaao..', '.oaawwaaaaaaaao.', '.oaaaaaaaaaaaao.', 'oaaaaaaaaaaaaaao', 'oaa..........aao', 'oab..........bao', 'oab..........bao', '.oo..........oo.'] },
     { id: 'wizard', name: '마법사 모자', rank: 'epic', sink: 1,
       pal: { o: '#2c2266', a: '#5a4ac0', b: '#42359a', y: '#ffe070' },
       g: ['........oo......', '.......oao......', '......oaao......', '......oaayo.....', '.....oaaaao.....', '.....oayaaao....', '....oaaaaaao....', '...obbbbbbbbo...', '.oobbbbbbbbbboo.', '.oooooooooooooo.'] },
@@ -139,15 +139,27 @@ window.SlimeHats = (function () {
   }
 
   // 스프라이트 위에 모자 그리기. (x, y) = 스프라이트 왼쪽 위, scale = 1칸 픽셀 수
+  // 모자 그림의 '보이는 맨 아랫줄'을 슬라임 머리 꼭대기보다 OVERLAP 줄 아래에 맞춰서 쓴 것처럼 보이게 한다.
+  const OVERLAP = 4; // 머리 속으로 겹치는 줄 수 (halo 는 sink 로 따로 띄움)
+  function hatBottomRow(hat) {
+    if (hat._bottom === undefined) {
+      let b = 0;
+      hat.g.forEach((r, j) => { if (/[^.]/.test(r)) b = j; });
+      hat._bottom = b;
+    }
+    return hat._bottom;
+  }
+  // 모자별 추가 조정 (줄 단위, + 는 아래로). 눈으로 하나씩 보고 정함
   function drawOnSprite(ctx, hatId, grid, x, y, scale, flip) {
     const hat = get(hatId);
     if (!hat) return;
     const gw = grid[0].length;
     const top = topRow(grid);
-    const hh = hat.g.length;
-    const hy = y + (top + (hat.sink || 0)) * scale - hh * scale;
-    const hx = x + (gw * scale) / 2 - 8 * scale;
-    for (let j = 0; j < hh; j++) {
+    const bottom = hat.anchor !== undefined ? hat.anchor : hatBottomRow(hat);
+    const overlap = hat.sink !== undefined && hat.sink < 0 ? hat.sink : OVERLAP + (hat.drop || 0);
+    const hy = y + (top + overlap) * scale - (bottom + 1) * scale;
+    const hx = x + (gw * scale) / 2 - 8 * scale + (hat.dx || 0) * scale;
+    for (let j = 0; j < hat.g.length; j++) {
       const row = hat.g[j];
       for (let i = 0; i < 16; i++) {
         const ch = row[i];
