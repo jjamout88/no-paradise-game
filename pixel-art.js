@@ -243,20 +243,75 @@ window.PixelArt = (function () {
   }
 
   // 말풍선. text 또는 [윗줄, 아랫줄]
-  function drawBubble(ctx, W, cx, bottom, text, accent) {
+  // 채팅 말풍선: 여러 줄로 나눠서 보여 줌 (한 줄 최대 maxW, 최대 maxLines줄, 넘치면 끝에 …)
+  function wrapBubbleText(ctx, text, maxW, maxLines) {
+    ctx.font = 'bold 11px monospace';
+    const src = String(text || '').replace(/\s+/g, ' ').trim();
+    const lines = [];
+    let cur = '';
+    for (const ch of Array.from(src)) {
+      if (cur && ctx.measureText(cur + ch).width > maxW) {
+        // 띄어쓰기가 가까우면 거기서 줄바꿈
+        const sp = cur.lastIndexOf(' ');
+        if (sp > 0 && cur.length - sp <= 8) { lines.push(cur.slice(0, sp)); cur = cur.slice(sp + 1) + ch; }
+        else { lines.push(cur); cur = ch; }
+      } else cur += ch;
+    }
+    if (cur) lines.push(cur);
+    if (lines.length > maxLines) {
+      const kept = lines.slice(0, maxLines);
+      let last = kept[maxLines - 1];
+      while (last && ctx.measureText(last + '…').width > maxW) last = last.slice(0, -1);
+      kept[maxLines - 1] = last + '…';
+      return kept;
+    }
+    return lines.length ? lines : [''];
+  }
+
+  function bubbleBox(ctx, W, cx, bottom, text) {
     const lines = Array.isArray(text) ? text : [text];
     ctx.font = 'bold 11px monospace';
     const w = Math.max(...lines.map((l) => ctx.measureText(l).width)) + 12;
     const h = lines.length * 14 + 6;
     const x = Math.max(4, Math.min(W - w - 4, Math.round(cx - w / 2)));
-    const y = bottom - h;
+    const y = Math.max(3, bottom - h); // 위로 길어져도 캔버스 밖으로 안 나가게
+    return { x, y, w, h, lines, cx, bottom };
+  }
+
+  // 말풍선끼리 겹치면 나중에 온 말풍선을 위로 올려서 서로 가리지 않게 함
+  function avoidBubbleOverlap(boxes) {
+    const placed = [];
+    boxes.forEach((b) => {
+      for (let guard = 0; guard < 20; guard++) {
+        const hit = placed.find((o) => b.x - 3 < o.x + o.w + 3 && o.x - 3 < b.x + b.w + 3 && b.y - 3 < o.y + o.h + 3 && o.y - 3 < b.y + b.h + 3);
+        if (!hit) break;
+        const ny = hit.y - 3 - b.h - 3;
+        if (ny < 3) break;
+        b.y = ny;
+      }
+      placed.push(b);
+    });
+  }
+
+  function drawBubble(ctx, b, accent) {
+    const { x, y, w, h, lines, cx } = b;
     ctx.fillStyle = '#3b4568';
     ctx.fillRect(x - 2, y - 2, w + 4, h + 4);
     ctx.fillStyle = '#fffdf5';
     ctx.fillRect(x, y, w, h);
     ctx.fillStyle = '#fffdf5';
-    ctx.fillRect(Math.round(cx) - 3, y + h, 6, 3);
-    ctx.fillRect(Math.round(cx) - 2, y + h + 3, 3, 2);
+    const tx = Math.max(x + 4, Math.min(x + w - 7, Math.round(cx)));
+    const tailEnd = Math.max(y + h + 5, Math.min(b.bottom + 5, y + h + 40));
+    if (tailEnd > y + h + 6) {
+      // 위로 밀려난 말풍선은 꼬리를 길게 이어서 누구 말인지 보이게
+      ctx.fillStyle = '#3b4568';
+      ctx.fillRect(tx - 3, y + h, 7, tailEnd - y - h - 2);
+      ctx.fillStyle = '#fffdf5';
+      ctx.fillRect(tx - 1, y + h, 3, tailEnd - y - h - 3);
+    } else {
+      ctx.fillRect(tx - 2, y + h, 6, 3);
+      ctx.fillRect(tx - 1, y + h + 3, 3, 2);
+    }
     ctx.fillStyle = accent || '#252f4d';
     lines.forEach((l, i) => {
       const lw = ctx.measureText(l).width;
@@ -264,7 +319,7 @@ window.PixelArt = (function () {
     });
   }
 
-  // state: { meId, drops, bubbles: {playerId: {text, color}}, feedAnim: {id, start}|null, frame }
+  // state: { meId, drops, feedAnim: {id, start}|null, frame }
   function drawOffice(canvas, players, latestChatMap, frame, state) {
     const ctx = canvas.getContext('2d');
     ctx.imageSmoothingEnabled = false;
@@ -470,16 +525,16 @@ window.PixelArt = (function () {
       ctx.fillText(name, lx, ly + 11);
 
       const topY = it.y - 18 * scale - 4;
-      const bub = state.bubbles && state.bubbles[it.p.id];
       const msg = latestChatMap && latestChatMap[it.p.id];
-      if (bub) {
-        bubblesLater.push({ x: it.x, y: topY, text: bub.text, color: bub.color });
-      } else if (msg) {
-        const shortMsg = msg.length > 10 ? msg.slice(0, 10) + '…' : msg;
-        bubblesLater.push({ x: it.x, y: topY, text: shortMsg });
+      if (msg) {
+        bubblesLater.push({ x: it.x, y: topY, me: it.me, text: wrapBubbleText(ctx, msg, it.me ? 200 : 120, it.me ? 4 : 4) });
       }
     });
-    bubblesLater.forEach((b) => drawBubble(ctx, W, b.x, b.y, b.text, b.color));
+    // 내 말풍선 자리를 먼저 잡고, 다른 사람 말풍선은 겹치면 위로 올림
+    const ordered = bubblesLater.filter((b) => b.me).concat(bubblesLater.filter((b) => !b.me));
+    const boxes = ordered.map((b) => Object.assign(bubbleBox(ctx, W, b.x, b.y, b.text), { me: b.me }));
+    avoidBubbleOverlap(boxes);
+    boxes.slice().reverse().forEach((b) => drawBubble(ctx, b));
 
     // 다른 유저가 더 있으면 표시
     if (others.length > 6) {

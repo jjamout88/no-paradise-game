@@ -72,31 +72,17 @@
         <div id="view-office" class="view">
           <div class="office-canvas-wrap">
             <canvas id="office-canvas" width="358" height="390"></canvas>
-            <div class="office-tip" id="tama-say" aria-live="polite">밥을 주면 슬라임이 돈을 싸. 바닥에 떨어진 돈을 눌러서 주워!</div>
           </div>
 
           <div class="tama-actions">
             <button id="btn-feed" class="px-btn btn-warn tama-feed" type="button">🍚 밥 주기 <span class="tama-cost">₩10</span></button>
-            <div class="tama-floor" id="tama-floor">바닥 돈 0개</div>
           </div>
 
-          <div class="office-quick-grid">
-            <button class="quick-card hide" data-go-game="quiz" type="button">
-              <span class="qc-icon">🔤</span>
-              <span class="qc-name">초성퀴즈</span>
-              <span class="qc-sub">정답×₩10</span>
-            </button>
-            <button class="quick-card" data-go-game="volleyball" type="button">
-              <span class="qc-icon">🏐</span>
-              <span class="qc-name">도트배구</span>
-              <span class="qc-sub">승 ₩200</span>
-            </button>
-            <button class="quick-card" data-go-game="futures" type="button">
-              <span class="qc-icon">📈</span>
-              <span class="qc-name">선물</span>
-              <span class="qc-sub">30초 단타</span>
-            </button>
-          </div>
+          <form id="form-office-chat" class="row gap6 office-chat-form">
+            <input id="input-office-chat" class="px-input flex1" type="text" maxlength="300" placeholder="사무실에 한마디... (₩1)" autocomplete="off" aria-label="사무소 채팅">
+            <button class="px-btn btn-primary" type="submit">전송</button>
+          </form>
+
 
           <div class="panel office-status-bar">
             <div class="mini-title">현재 사무실 접속자</div>
