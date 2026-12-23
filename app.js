@@ -148,7 +148,7 @@
     const loop = () => {
       animFrame++;
       if (!$('screen-main').classList.contains('hide') && currentTab === 'office') {
-        PixelArt.drawOffice(cv, onlinePlayers, latestChatByAuthor, animFrame);
+        PixelArt.drawOffice(cv, officePlayers(), latestChatByAuthor, animFrame, tamaState());
       }
       officeLoopId = requestAnimationFrame(loop);
     };
@@ -163,6 +163,8 @@
     GameAPI.connectRealtime();
     startOfficeAnim();
     switchTab('office');
+    loadOfficeState();
+    startOfficePoll();
     await loadChatHistory();
   }
 
@@ -195,16 +197,26 @@
   document.querySelectorAll('.nav-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       SFX.click();
+      if (btn.dataset.open === 'shop') { openShop(); return; }
       switchTab(btn.dataset.tab);
     });
   });
 
-  // Office canvas clickable hotspots
+  // Office canvas clickable hotspots (바닥에 싼 돈을 먼저 확인)
   $('office-canvas').addEventListener('click', (e) => {
     const cv = $('office-canvas');
     const rect = cv.getBoundingClientRect();
     const x = ((e.clientX - rect.left) / rect.width) * cv.width;
     const y = ((e.clientY - rect.top) / rect.height) * cv.height;
+    const hits = cv._moneyHits || [];
+    // 나중에 그린(위에 있는) 돈부터
+    for (let i = hits.length - 1; i >= 0; i--) {
+      const hb = hits[i];
+      if (x >= hb.x && x <= hb.x + hb.w && y >= hb.y && y <= hb.y + hb.h) {
+        pickOfficeMoney(hb.id);
+        return;
+      }
+    }
     for (const hs of PixelArt.OFFICE_HOTSPOTS) {
       if (x >= hs.x && x <= hs.x + hs.w && y >= hs.y && y <= hs.y + hs.h) {
         SFX.click();
@@ -224,10 +236,196 @@
     });
   });
 
+
+  // =====================================================================
+  // 다마고치 사무소: 밥 주기(₩10) → 슬라임이 돈(₩5~₩100)을 쌈 → 눌러서 줍기
+  // 밥값 차감과 줍기 판정은 서버/DB가 함. 여기서는 보여주기만 함.
+  // =====================================================================
+  let officeDrops = [];
+  const tamaBubbles = {}; // playerId -> { text, color, until }
+  let tamaFeedAnim = null;
+  let feedBusy = false;
+  const pickBusy = new Set();
+  let officePollTimer = null;
+
+  const TAMA_IDLE_LINES = [
+    '오늘 할 일은 내일의 내가 하겠지',
+    '점심 메뉴 고르는 게 오늘 제일 큰 결정이야',
+    '커피 세 잔째인데 아직도 졸려',
+    '퇴근까지 3시간... 체감 3일이야',
+    '회의는 메일로 하면 안 될까',
+    '엑셀 창 12개 띄워놓고 멍 때리는 중',
+    '월급은 들어왔다가 바로 퇴사하더라',
+    '탕비실 믹스커피가 나의 원동력이야',
+    '보고서 제목: 최종_진짜최종_진짜진짜최종',
+    '상사가 내 자리 지나갈 땐 타자가 제일 빨라져',
+    '월요병인데 벌써 월요일이야?',
+    '칼퇴는 전설 속 이야기라고 들었어',
+    '프린터가 또 종이 씹었어. 프린터도 월요병인가',
+    '점심시간만 기다리는 직장인이 여기 있어',
+    '업무 메신저 알림 소리만 들어도 심장이 쿵',
+    '내 책상 위 서류 탑, 슬라임 점프보다 높아',
+    '회식 공지 보고 갑자기 배가 아파졌어',
+    '연차 쓰고 싶다. 사유: 그냥',
+    '출근하자마자 퇴근하고 싶은 마음',
+    '복사기 앞에서 인생 생각하는 중',
+    '이번 주 목표는 무사 생존이야',
+    '키보드 소리 크게 내면 바빠 보인대',
+    '팀장님 호출은 늘 퇴근 5분 전에 와',
+    '책상 밑 슬리퍼가 내 진짜 근무복이야',
+    '오후 3시, 영혼은 이미 퇴근했어',
+    '결재 올렸는데 결재자가 휴가래',
+    '오늘 점심은 제육이다. 버틸 수 있어',
+    '모니터 보는 척하면서 속으로 딴생각 중',
+    '주 52시간이 나를 지켜줄 줄 알았어',
+    '회의록 쓰다가 낙서만 한 페이지 했어',
+    '사무실 에어컨 앞에서 살얼음 판 걷는 중',
+    '야근 끝나고 먹은 라면이 제일 맛있었어',
+    '메일 답장 쓰다 지웠다 반복 중',
+    '엘리베이터에서 사장님 만나면 숨 참게 돼',
+    '월급날 하루만 부자였어',
+    '오늘도 평화로운 척하는 사무실',
+    '할 일은 산더미, 의욕은 콩알만 해',
+    '탕비실 과자 없어진 거 누구야',
+    '점심 메뉴 회의가 본 회의보다 길어',
+    '나는 슬라임이지만 마음은 직장인이야',
+  ];
+  const TAMA_FEED_LINES = [
+    '냠냠! 이게 바로 복지지',
+    '밥이다! 일보다 밥이 먼저야',
+    '잘 먹었다! 이제 일...은 좀 있다가',
+    '오 맛있어! 회식보다 백배 나아',
+    '한 그릇 뚝딱! 야근도 버틸 수 있어',
+    '역시 밥심이지! 고마워!',
+  ];
+  const TAMA_POOP_LINES = [
+    '어... 뭔가 묵직한 게 나왔어',
+    '배가 부르니까 돈이 나오네?',
+    '이거 경비 처리 되는 거야?',
+    '윽, 월급보다 이게 더 커!',
+    '세상에, 내가 돈을 쌌어!',
+  ];
+  const TAMA_PICK_MINE_LINES = ['줍줍! 이게 바로 부수입이지', '바닥에 떨어진 돈도 돈이지!', '오예! 오늘 커피는 이걸로!'];
+  const TAMA_PICK_OTHER_LINES = ['남의 돈도 주우면 내 돈이지 헤헤', '먼저 줍는 사람이 임자야!', '바닥에 있으면 다 내 거야!'];
+  const TAMA_STOLEN_LINES = ['앗! 내 돈을 누가 주워 갔어!', '내 돈 돌려줘요... 아니 됐어', '잠깐 한눈판 사이에!'];
+  const TAMA_POOR_LINES = ['밥값이 없다니... 이게 현실이야', '지갑이 텅텅이야...'];
+
+  function pickLine(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+
+  function officePlayers() {
+    const list = onlinePlayers.slice();
+    if (me && !list.some((p) => p.id === me.id)) list.unshift({ id: me.id, nickname: me.nickname, cash: me.cash, avatarColor: me.avatarColor || null, hat: me.hat });
+    return list;
+  }
+
+  function sayTama(playerId, text, ms, color) {
+    if (!playerId) return;
+    tamaBubbles[playerId] = { text, color, until: Date.now() + (ms || 4000) };
+    if (me && playerId === me.id) {
+      const el = $('tama-say');
+      if (el) el.textContent = Array.isArray(text) ? text.join(' ') : text;
+    }
+  }
+
+  function tamaState() {
+    const now = Date.now();
+    Object.keys(tamaBubbles).forEach((k) => { if (tamaBubbles[k].until < now) delete tamaBubbles[k]; });
+    return { meId: me ? me.id : null, drops: officeDrops, bubbles: tamaBubbles, feedAnim: tamaFeedAnim };
+  }
+
+  function renderOfficeFloor() {
+    const el = $('tama-floor');
+    if (el) el.textContent = '바닥 돈 ' + officeDrops.length + '개';
+  }
+
+  function setOfficeDrops(drops) {
+    officeDrops = Array.isArray(drops) ? drops : [];
+    renderOfficeFloor();
+  }
+
+  async function loadOfficeState() {
+    if (!me || !GameAPI.officeState) return;
+    try {
+      const res = await GameAPI.officeState();
+      if (res && !res.unavailable) setOfficeDrops(res.drops);
+    } catch (_) {}
+  }
+
+  function startOfficePoll() {
+    if (officePollTimer) return;
+    officePollTimer = setInterval(() => {
+      if ($('screen-main').classList.contains('hide')) return;
+      loadOfficeState();
+    }, 4000);
+  }
+
+  // 가끔 내 슬라임이 직장인 대사를 함
+  function scheduleIdleTalk() {
+    const wait = 6000 + Math.random() * 6000;
+    setTimeout(() => {
+      if (me && !$('screen-main').classList.contains('hide') && currentTab === 'office') {
+        if (!tamaBubbles[me.id]) sayTama(me.id, pickLine(TAMA_IDLE_LINES), 4500);
+        // 다른 유저 슬라임도 가끔 한마디
+        const others = onlinePlayers.filter((p) => p.id !== me.id);
+        if (others.length && Math.random() < 0.5) {
+          const o = others[Math.floor(Math.random() * others.length)];
+          if (!tamaBubbles[o.id]) tamaBubbles[o.id] = { text: pickLine(TAMA_IDLE_LINES), until: Date.now() + 4000 };
+        }
+      }
+      scheduleIdleTalk();
+    }, wait);
+  }
+  scheduleIdleTalk();
+
+  $('btn-feed').addEventListener('click', async () => {
+    if (feedBusy || !me) return;
+    feedBusy = true;
+    $('btn-feed').disabled = true;
+    try {
+      const res = await GameAPI.feedSlime();
+      if (res.player) { me = res.player; updateHud(); }
+      setOfficeDrops(res.drops);
+      tamaFeedAnim = { id: me.id, start: animFrame };
+      sayTama(me.id, pickLine(TAMA_FEED_LINES), 1800);
+      const amt = res.drop ? res.drop.amount : null;
+      setTimeout(() => {
+        if (amt != null) sayTama(me.id, [pickLine(TAMA_POOP_LINES), '₩' + amt + ' 쌌다!'], 3500, '#1d6b45');
+      }, 1800);
+      if (SFX.ok) SFX.ok();
+    } catch (err) {
+      sayTama(me.id, pickLine(TAMA_POOR_LINES), 3000);
+      showToast(err.message);
+      if (SFX.no) SFX.no();
+    } finally {
+      feedBusy = false;
+      $('btn-feed').disabled = false;
+    }
+  });
+
+  async function pickOfficeMoney(id) {
+    if (!me || pickBusy.has(id)) return;
+    pickBusy.add(id);
+    try {
+      const res = await GameAPI.pickMoney(id);
+      if (res.player) { me = res.player; updateHud(); }
+      setOfficeDrops(res.drops);
+      const mineDrop = res.ownerId === me.id;
+      sayTama(me.id, [pickLine(mineDrop ? TAMA_PICK_MINE_LINES : TAMA_PICK_OTHER_LINES), '+₩' + res.amount], 3000, '#1d6b45');
+      showToast('₩' + res.amount + ' 주웠어!');
+      if (SFX.ok) SFX.ok();
+    } catch (err) {
+      showToast(err.message);
+      if (SFX.no) SFX.no();
+      loadOfficeState();
+    } finally {
+      pickBusy.delete(id);
+    }
+  }
+
   // 색 다시 뽑기: 모자 뽑기처럼 슬롯머신으로 색이 촤라락 지나가다 점점 느려지며 결과 색에 멈춤 (진동 없음)
   function spinColorReel(resultKey) {
     return new Promise((resolve) => {
-      const cv = $('shop-preview');
+      const cv = $('color-result-canvas');
       const cx = cv.getContext('2d');
       cx.imageSmoothingEnabled = false;
       const MA = window.MonkeyAvatar;
@@ -261,19 +459,21 @@
         const tick = Math.floor(pos / SLOT);
         if (tick !== lastTick) {
           lastTick = tick;
-          const k2 = reel[Math.min(tick, reel.length - 1)];
-          $('shop-color-name').textContent = SHOP_COLOR_NAMES[k2] || k2;
           if (window.SFX && SFX.click && t < 0.95) SFX.click();
         }
         if (t < 1) requestAnimationFrame(step);
-        else resolve();
+        else {
+          cx.clearRect(0, 0, cv.width, cv.height);
+          PixelArt.drawAvatarPreview(cv, MA.palette(resultKey), hatId);
+          resolve();
+        }
       };
       requestAnimationFrame(step);
     });
   }
 
-  // ---- 상점: 슬라임 색 다시 뽑기 (₩50) ----
-  const SHOP_COLOR_NAMES = { yellow: '노랑', mint: '민트', coral: '코랄', lavender: '라벤더', brown: '갈색', sky: '하늘' };
+  // ---- 상점: 슬라임 색 다시 뽑기 (₩1,000) ----
+  const SHOP_COLOR_NAMES = { yellow: '노랑', mint: '민트', coral: '코랄', lavender: '라벤더', brown: '갈색', sky: '하늘', red: '빨강', orange: '주황', lime: '연두', green: '초록', teal: '청록', blue: '파랑', navy: '남색', purple: '보라', pink: '분홍', magenta: '자홍', peach: '살구', cream: '크림', olive: '올리브', gray: '회색', charcoal: '먹색', white: '하양', gold: '금색', cyan: '시안', rose: '장미', indigo: '남보라', khaki: '카키', cherry: '체리', aqua: '아쿠아', plum: '자주' };
   function myAvatarColorKey() {
     const MA = window.MonkeyAvatar;
     return MA.PALETTE_KEYS[MA.resolveColorIndex(me || { id: 'me' })];
@@ -293,14 +493,7 @@
     $('shop-color-name').textContent = SHOP_COLOR_NAMES[key] || key;
     $('shop-cash').textContent = '₩' + Number(me ? me.cash : 0).toLocaleString();
     const pal = $('shop-palette');
-    pal.innerHTML = '';
-    MA.PALETTE_KEYS.forEach((k) => {
-      const d = document.createElement('span');
-      d.className = 'shop-swatch' + (k === key ? ' cur' : '');
-      d.style.background = MA.palette(k).F;
-      d.title = SHOP_COLOR_NAMES[k];
-      pal.appendChild(d);
-    });
+    if (pal) { pal.innerHTML = ''; pal.classList.add('hide'); }
     const m = $('shop-msg');
     m.textContent = msg || '';
     m.className = 'shop-msg' + (cls ? ' ' + cls : '');
@@ -315,8 +508,8 @@
   $('btn-shop-reroll').addEventListener('click', async () => {
     if (shopBusy || !me) return;
     SFX.click();
-    if (Number(me.cash) < 50) {
-      renderShop('캐쉬가 부족해. 색 다시 뽑기는 ₩50이 필요해.', 'bad');
+    if (Number(me.cash) < 1000) {
+      renderShop('캐쉬가 부족해. 색 다시 뽑기는 ₩1,000이 필요해.', 'bad');
       return;
     }
     shopBusy = true;
@@ -334,10 +527,25 @@
       if (GameAPI.trackLobbyPresence) GameAPI.trackLobbyPresence();
       updateHud();
       const name = SHOP_COLOR_NAMES[me.avatarColor] || me.avatarColor;
-      if (me.avatarColor) await spinColorReel(me.avatarColor);
-      renderShop(res.localOnly
+      const box = $('color-result');
+      const doneMsg = res.localOnly
         ? '색이 ' + name + ' 색으로 바뀌었어. (온라인 상점 준비 전이라 이 기기에만 저장되고 캐쉬는 안 빠졌어)'
-        : '색이 ' + name + ' 색으로 바뀌었어! -₩50', res.localOnly ? '' : 'ok');
+        : '색이 ' + name + ' 색으로 바뀌었어! -₩1,000';
+      if (me.avatarColor) {
+        box.classList.remove('hide');
+        box.className = 'hat-result color-result spinning';
+        $('color-result-title').textContent = '???';
+        $('color-result-name').textContent = '돌아가는 중...';
+        $('color-result-note').textContent = '';
+        $('shop-msg').textContent = '';
+        await spinColorReel(me.avatarColor);
+        box.className = 'hat-result color-result';
+        $('color-result-title').textContent = '색 뽑기 결과';
+        $('color-result-name').textContent = name;
+        $('color-result-note').textContent = '바로 적용됐어.';
+        SFX.ok();
+      }
+      renderShop(doneMsg, res.localOnly ? '' : 'ok');
     } catch (e) {
       renderShop(e.message || '색을 바꾸지 못했어.', 'bad');
     } finally {
@@ -347,7 +555,7 @@
   });
 
 
-  // ---- 상점: 슬라임 모자 뽑기 (₩100) ----
+  // ---- 상점: 슬라임 모자 뽑기 (₩1,000) ----
   function myOwnedHats() {
     if (me && Array.isArray(me.hatsOwned) && me.hatsOwned.length) return me.hatsOwned;
     try {
@@ -509,8 +717,8 @@
   $('btn-shop-hat').addEventListener('click', async () => {
     if (hatBusy || !me) return;
     SFX.click();
-    if (Number(me.cash) < 100) {
-      renderShop('캐쉬가 부족해. 모자 뽑기는 ₩100이 필요해.', 'bad');
+    if (Number(me.cash) < 1000) {
+      renderShop('캐쉬가 부족해. 모자 뽑기는 ₩1,000이 필요해.', 'bad');
       return;
     }
     hatBusy = true;
@@ -550,7 +758,7 @@
       PixelArt.drawAvatarPreview(cv, MA.palette(key), res.hat);
       $('hat-result-name').textContent = h.name;
       $('hat-result-dup').textContent = res.duplicate ? '이미 가지고 있던 모자라 버렸어.' : '새 모자! 바로 썼어.';
-      renderShop('모자 뽑기 완료! -₩100', 'ok');
+      renderShop('모자 뽑기 완료! -₩1,000', 'ok');
       if (h.rank === 'legend' || h.rank === 'epic') SFX.score(); else SFX.ok();
     } catch (e) {
       renderShop(e.message || '모자를 뽑지 못했어.', 'bad');
@@ -1161,7 +1369,7 @@
   const fxPick = (a) => a[Math.floor(Math.random() * a.length)];
   const LONG_SAY = ['풀매수 드가자!!', '여기서 롱 때린다 ㄱㄱ', '인생 한방 몰빵이다'];
   const SHORT_SAY = ['숏 갈긴다!!', '풀숏 때렸다.. 가보자고'];
-  const WIN_SAY = ['익절!', '본청 완료 ㅋㅋ', '해선 개쉽네~', '짧게 먹고 뺀다 ㅅㄱ'];
+  const WIN_SAY = ['익절!', '선물 개쉽네~', '짧게 먹고 뺀다 ㅅㄱ'];
   const LOSE_SAY = ['들어가자마자 쳐물렷네..', '한강 수온 몇도냐', '한강 뷰 예약 완료'];
   const MC_SAY = ['반대매매 뜨기 직전이다 ㄷㄷ', '계좌에 조금만 더 있었어도..'];
   const LIQ_SAY = ['깡통 찼다... 이제 퇴학합니다', '꿈꾸던 어른이 되었나요', '다들 잘 계세요 퇴학합니다', '한강 갈 때가 됐다', '한강 입수각'];
@@ -2188,6 +2396,16 @@
         if (updated) me.cash = updated.cash;
       }
       updateHud();
+    } else if (msg.type === 'office_money') {
+      setOfficeDrops(msg.drops);
+      if (msg.event === 'feed' && me && msg.ownerId && msg.ownerId !== me.id) {
+        tamaFeedAnim = { id: msg.ownerId, start: animFrame };
+        const d = (msg.drops || []).find((x) => x.id === msg.dropId);
+        tamaBubbles[msg.ownerId] = { text: d ? ['밥 먹고 ₩' + d.amount + ' 쌌다!', '먼저 줍는 사람이 임자!'] : '밥 먹었다!', until: Date.now() + 3500 };
+      } else if (msg.event === 'pick' && me && msg.pickerId !== me.id) {
+        if (msg.ownerId === me.id && msg.pickerId !== me.id) sayTama(me.id, pickLine(TAMA_STOLEN_LINES), 3500);
+        else if (msg.pickerName) showToast(msg.pickerName + ' 님이 바닥 돈을 주워 갔어');
+      }
     } else if (msg.type === 'chat_message') {
       appendChatMessage(msg.message);
     } else if (msg.type === 'cash_update' && msg.player) {

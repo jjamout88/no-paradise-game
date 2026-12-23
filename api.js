@@ -82,6 +82,11 @@ window.GameAPI = (function () {
       return this.req('/api/shop/reroll', { method: 'POST', body: JSON.stringify({ current }) });
     }
 
+    // 다마고치 사무소
+    async officeState() { return this.req('/api/office/state'); }
+    async feedSlime() { return this.req('/api/office/feed', { method: 'POST', body: '{}' }); }
+    async pickMoney(id) { return this.req('/api/office/pick', { method: 'POST', body: JSON.stringify({ id }) }); }
+
     onEvent(fn) {
       this.listeners.add(fn);
       return () => this.listeners.delete(fn);
@@ -325,6 +330,32 @@ window.GameAPI = (function () {
         return { unavailable: true };
       }
     }
+    // 다마고치 사무소 (온라인): 밥값 차감·돈 생성·줍기는 모두 DB 함수가 판정
+    async officeState() {
+      try {
+        return await this.rpc('paradise_office_state', { p_code: this.code });
+      } catch (e) {
+        if (!this.missingFn(e, 'paradise_office_state')) throw e;
+        return { unavailable: true, drops: [] };
+      }
+    }
+    async feedSlime() {
+      try {
+        return await this.rpc('paradise_feed_slime', { p_code: this.code });
+      } catch (e) {
+        if (!this.missingFn(e, 'paradise_feed_slime')) throw e;
+        throw new Error('온라인 밥 주기는 아직 준비 중이야.');
+      }
+    }
+    async pickMoney(id) {
+      try {
+        return await this.rpc('paradise_pick_money', { p_code: this.code, p_drop_id: Number(id) });
+      } catch (e) {
+        if (!this.missingFn(e, 'paradise_pick_money')) throw e;
+        throw new Error('온라인 돈 줍기는 아직 준비 중이야.');
+      }
+    }
+
     // 온라인에서 서버에 저장된 색 (DB 함수가 아직 없으면 null)
     localAvatarColor() {
       try {
@@ -339,7 +370,7 @@ window.GameAPI = (function () {
         // 상점 DB 함수가 아직 적용되지 않았으면: 색만 이 기기에 저장 (캐쉬는 서버에서만 바꿀 수 있어 차감 안 함)
         if (!/paradise_reroll_avatar|schema cache|Could not find the function/i.test(String(e && e.message))) throw e;
         if (!this.me) throw e;
-        const keys = ['yellow', 'mint', 'coral', 'lavender', 'brown', 'sky'];
+        const keys = ['yellow', 'mint', 'coral', 'lavender', 'brown', 'sky', 'red', 'orange', 'lime', 'green', 'teal', 'blue', 'navy', 'purple', 'pink', 'magenta', 'peach', 'cream', 'olive', 'gray', 'charcoal', 'white', 'gold', 'cyan', 'rose', 'indigo', 'khaki', 'cherry', 'aqua', 'plum'];
         let obj = {};
         try { obj = JSON.parse(localStorage.getItem('paradise_avatar_colors') || '{}') || {}; } catch (_) {}
         let cur = keys.indexOf(current);

@@ -72,7 +72,12 @@
         <div id="view-office" class="view">
           <div class="office-canvas-wrap">
             <canvas id="office-canvas" width="358" height="390"></canvas>
-            <div class="office-tip">가구(오락기·트로피·화이트보드·커피존·상점)를 눌러 바로 이동!</div>
+            <div class="office-tip" id="tama-say" aria-live="polite">밥을 주면 슬라임이 돈을 싸. 바닥에 떨어진 돈을 눌러서 주워!</div>
+          </div>
+
+          <div class="tama-actions">
+            <button id="btn-feed" class="px-btn btn-warn tama-feed" type="button">🍚 밥 주기 <span class="tama-cost">₩10</span></button>
+            <div class="tama-floor" id="tama-floor">바닥 돈 0개</div>
           </div>
 
           <div class="office-quick-grid">
@@ -109,7 +114,7 @@
                 <span class="gc-title">1. 신입 빠따</span>
                 <span class="gc-tag tag-red">혼자서 · 점수</span>
               </div>
-              <p class="gc-desc">날아오는 신입사원(new staff)을 타이밍 맞춰 빠따로 날려버려! 기회 3번, 퍼펙트로 맞히면 추가 점수.</p>
+              <p class="gc-desc">날아오는 신입사원(new staff)을 타이밍 맞춰 빠따로 날려버려! 목숨 1개, 퍼펙트로 맞히면 추가 점수.</p>
               <button class="px-btn btn-warn full" type="button">빠따 들기</button>
             </div>
 
@@ -133,7 +138,7 @@
 
             <div class="game-card" data-open-game="volleyball">
               <div class="gc-head">
-                <span class="gc-title">4. 도트배구 (1v1 실시간)</span>
+                <span class="gc-title">3. 도트배구 (1v1 실시간)</span>
                 <span class="gc-tag tag-teal">실시간 대전</span>
               </div>
               <p class="gc-desc">7점 선승 (듀스 없음). 이기면 ₩200! (지면 보상 없음)</p>
@@ -142,7 +147,7 @@
 
             <div class="game-card" data-open-game="stack">
               <div class="gc-head">
-                <span class="gc-title">5. 끝없이 쌓기</span>
+                <span class="gc-title">4. 끝없이 쌓기</span>
                 <span class="gc-tag tag-teal">혼자서 · 점수</span>
               </div>
               <p class="gc-desc">좌우로 움직이는 서류 상자를 타이밍 맞춰 떨어뜨려 쌓아! 삐져나온 부분은 잘리고, 빗나가면 끝. 쌓은 층수가 점수.</p>
@@ -151,7 +156,7 @@
 
             <div class="game-card" data-open-game="jump">
               <div class="gc-head">
-                <span class="gc-title">6. 슬라임 점프</span>
+                <span class="gc-title">5. 슬라임 점프</span>
                 <span class="gc-tag tag-teal">혼자서 · 코인</span>
               </div>
               <p class="gc-desc">오른쪽으로 자동으로 달리는 슬라임을 탭해서 점프! 가시와 구덩이를 피하고 코인을 모아. 코인 1개 = ₩5, 기록은 달린 거리(M).</p>
@@ -375,7 +380,7 @@
                 <div class="sg-res-best" id="stack-res-best"></div>
                 <div class="sg-res-detail" id="stack-res-detail"></div>
                 <div class="res-cash hide" id="stack-res-cash"></div>
-                <div class="res-note">쌓은 층수 × ₩3을 받아 (1층 = ₩3). 최고 기록은 이 기기에만 저장돼.</div>
+                <div class="res-note">쌓은 층수 × ₩3을 받아 (1층 = ₩3). 최고 기록은 랭킹에 올라가.</div>
                 <div class="row gap8 full mt8">
                   <button id="btn-stack-retry" class="px-btn btn-warn flex1" type="button">한 판 더</button>
                   <button class="px-btn btn-sub flex1 btn-back-hub" type="button">미니게임 목록</button>
@@ -504,13 +509,14 @@
         </div>
       </main>
 
-      <!-- 하단 5개 메뉴 -->
+      <!-- 하단 6개 메뉴 -->
       <nav class="bottom-nav">
         <button class="nav-btn active" data-tab="office" type="button"><span>🏢</span><span>사무소</span></button>
         <button class="nav-btn" data-tab="games" type="button"><span>🎮</span><span>미니게임</span></button>
         <button class="nav-btn" data-tab="ranking" type="button"><span>🏆</span><span>랭킹</span></button>
         <button class="nav-btn" data-tab="board" type="button"><span>📋</span><span>게시판</span></button>
         <button class="nav-btn" data-tab="chat" type="button"><span>💬</span><span>채팅</span></button>
+        <button class="nav-btn" id="nav-shop" data-open="shop" type="button"><span>🛒</span><span>상점</span></button>
       </nav>
     </section>
 
@@ -533,15 +539,21 @@
             <div class="shop-item-name">🎲 슬라임 색 다시 뽑기</div>
             <div class="small-muted">지금 색이 아닌 다른 색으로 랜덤 변경</div>
           </div>
-          <button id="btn-shop-reroll" class="px-btn btn-accent" type="button">₩50</button>
+          <button id="btn-shop-reroll" class="px-btn btn-accent" type="button">₩1,000</button>
         </div>
                 <div id="shop-palette" class="shop-palette"></div>
+        <div id="color-result" class="hat-result color-result hide">
+          <div id="color-result-title" class="hat-rank">색 뽑기 결과</div>
+          <canvas id="color-result-canvas" width="128" height="96"></canvas>
+          <div id="color-result-name" class="hat-name"></div>
+          <div id="color-result-note" class="small-muted"></div>
+        </div>
         <div class="shop-item mt8">
           <div class="shop-item-text">
             <div class="shop-item-name">🎩 슬라임 모자 뽑기</div>
             <div class="small-muted">30종 중 랜덤 · 일반 60% 희귀 27% 영웅 10% 전설 3%</div>
           </div>
-          <button id="btn-shop-hat" class="px-btn btn-warn" type="button">₩100</button>
+          <button id="btn-shop-hat" class="px-btn btn-warn" type="button">₩1,000</button>
         </div>
         <div id="hat-result" class="hat-result hide">
           <div id="hat-result-rank" class="hat-rank">일반</div>

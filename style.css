@@ -579,7 +579,7 @@ canvas {
   background: #1f2640;
   border-top: 3px solid var(--border-mid);
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(6, 1fr);
   flex-shrink: 0;
 }
 .nav-btn {
@@ -774,5 +774,29 @@ canvas {
 
 .hat-result.spinning { border-color: #9aa6c8; }
 .hat-result.spinning .hat-rank { color: #9aa6c8; }
+#color-result-canvas { width: 128px; height: 96px; image-rendering: pixelated; }
+.color-result .hat-rank { color: #c9d3ea; }
 .hat-result.burst { animation: hatBurst .9s steps(6); }
 @keyframes hatBurst { 0% { filter: brightness(2.2); } 40% { filter: brightness(1.4); } 100% { filter: brightness(1); } }
+
+/* ---- 다마고치 사무소 ---- */
+.tama-actions {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 8px;
+  margin-bottom: 8px;
+  align-items: stretch;
+}
+.tama-feed { font-size: 16px; padding: 12px 6px; }
+.tama-cost { font-size: 12px; color: #3a2a08; margin-left: 4px; }
+.tama-floor {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-panel);
+  border: 2px solid var(--border-mid);
+  font-size: 12px;
+  color: var(--gold);
+  text-align: center;
+}
+.nav-btn { font-size: 10px; padding: 0 1px; }

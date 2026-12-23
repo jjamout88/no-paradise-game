@@ -155,28 +155,133 @@ window.PixelArt = (function () {
     drawSprite(ctx, CHAR_BODY, PAL_CORAL, 176, 98 + bob3, 2, false);
   }
 
-  // 2. 사무소 메인 캔버스 (클릭 가능한 가구 핫스팟 포함)
+  // 2. 사무소 메인 캔버스 — 다마고치 스타일 (가구 핫스팟 유지 + 밥그릇 + 바닥에 싼 돈)
   const OFFICE_HOTSPOTS = [
-    { id: 'games', label: '오락기(미니게임)', x: 18, y: 74, w: 66, h: 78 },
-    { id: 'board', label: '화이트보드(게시판)', x: 108, y: 30, w: 112, h: 58 },
-    { id: 'ranking', label: '트로피장(랭킹)', x: 248, y: 44, w: 88, h: 74 },
-    { id: 'chat', label: '커피존(채팅)', x: 242, y: 278, w: 98, h: 86 },
-    { id: 'shop', label: '상점', x: 10, y: 282, w: 66, h: 90 },
+    { id: 'games', label: '오락기(미니게임)', x: 8, y: 14, w: 64, h: 86 },
+    { id: 'board', label: '화이트보드(게시판)', x: 124, y: 8, w: 110, h: 62 },
+    { id: 'ranking', label: '트로피장(랭킹)', x: 286, y: 14, w: 66, h: 86 },
+    { id: 'chat', label: '커피존(채팅)', x: 298, y: 108, w: 56, h: 50 },
+    { id: 'shop', label: '상점', x: 4, y: 108, w: 56, h: 52 },
   ];
 
-  function drawOffice(canvas, players, latestChatMap, frame) {
+  // 다마고치 무대 영역
+  const TAMA = { floorTop: 160, moneyTop: 270, moneyBottom: 384 };
+  const MONEY_COLS = 10;
+  const MONEY_ROWS = 6;
+
+  function slotPos(slot) {
+    const col = slot % MONEY_COLS;
+    const row = Math.floor(slot / MONEY_COLS) % MONEY_ROWS;
+    const x = 18 + col * 34 + (row % 2) * 8;
+    const y = TAMA.moneyTop + row * 19;
+    return [x, y];
+  }
+
+  // 돈 뭉치 (지폐 다발 + 동전). 외곽선은 같은 계열 어두운 색
+  function drawMoneyPile(ctx, x, y, frame, seed) {
+    const bob = ((frame >> 4) + seed) % 2 === 0 ? 0 : -1;
+    y += bob;
+    // 그림자
+    ctx.fillStyle = 'rgba(60, 38, 18, 0.35)';
+    ctx.fillRect(x + 1, y + 15, 22, 3);
+    // 동전
+    ctx.fillStyle = '#8a6414';
+    ctx.fillRect(x + 16, y + 8, 9, 8);
+    ctx.fillStyle = '#f7d560';
+    ctx.fillRect(x + 17, y + 9, 7, 6);
+    ctx.fillStyle = '#fff1a8';
+    ctx.fillRect(x + 18, y + 10, 2, 2);
+    // 지폐 뒤장
+    ctx.fillStyle = '#1d6b45';
+    ctx.fillRect(x + 2, y + 1, 18, 10);
+    ctx.fillStyle = '#5fd08a';
+    ctx.fillRect(x + 3, y + 2, 16, 8);
+    // 지폐 앞장
+    ctx.fillStyle = '#1d6b45';
+    ctx.fillRect(x, y + 5, 19, 11);
+    ctx.fillStyle = '#7fe3a3';
+    ctx.fillRect(x + 1, y + 6, 17, 9);
+    ctx.fillStyle = '#c9f7d8';
+    ctx.fillRect(x + 2, y + 7, 15, 1);
+    // 가운데 ₩ 표시
+    ctx.fillStyle = '#1d6b45';
+    ctx.fillRect(x + 8, y + 8, 1, 5);
+    ctx.fillRect(x + 10, y + 8, 1, 5);
+    ctx.fillRect(x + 7, y + 9, 5, 1);
+    ctx.fillRect(x + 7, y + 11, 5, 1);
+    // 띠
+    ctx.fillStyle = '#f4e7b0';
+    ctx.fillRect(x + 4, y + 6, 2, 9);
+    // 반짝
+    if (((frame >> 3) + seed) % 5 === 0) {
+      ctx.fillStyle = '#fffdf5';
+      ctx.fillRect(x + 22, y - 2, 1, 5);
+      ctx.fillRect(x + 20, y, 5, 1);
+    }
+  }
+
+  function drawBowl(ctx, x, y) {
+    // 밥그릇
+    ctx.fillStyle = 'rgba(60, 38, 18, 0.35)';
+    ctx.fillRect(x + 2, y + 15, 30, 3);
+    ctx.fillStyle = '#2b4f86';
+    ctx.fillRect(x + 1, y + 6, 32, 9);
+    ctx.fillRect(x + 5, y + 15, 24, 3);
+    ctx.fillStyle = '#4f86d6';
+    ctx.fillRect(x + 3, y + 8, 28, 5);
+    ctx.fillStyle = '#a9ccff';
+    ctx.fillRect(x + 4, y + 8, 6, 1);
+    // 밥
+    ctx.fillStyle = '#b9b2a0';
+    ctx.fillRect(x + 4, y + 4, 26, 3);
+    ctx.fillStyle = '#fffdf5';
+    ctx.fillRect(x + 6, y + 1, 22, 4);
+    ctx.fillRect(x + 10, y - 2, 14, 3);
+    ctx.fillStyle = '#e6e0cf';
+    ctx.fillRect(x + 8, y + 3, 3, 2);
+    ctx.fillRect(x + 20, y + 2, 3, 2);
+  }
+
+  // 말풍선. text 또는 [윗줄, 아랫줄]
+  function drawBubble(ctx, W, cx, bottom, text, accent) {
+    const lines = Array.isArray(text) ? text : [text];
+    ctx.font = 'bold 11px monospace';
+    const w = Math.max(...lines.map((l) => ctx.measureText(l).width)) + 12;
+    const h = lines.length * 14 + 6;
+    const x = Math.max(4, Math.min(W - w - 4, Math.round(cx - w / 2)));
+    const y = bottom - h;
+    ctx.fillStyle = '#3b4568';
+    ctx.fillRect(x - 2, y - 2, w + 4, h + 4);
+    ctx.fillStyle = '#fffdf5';
+    ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = '#fffdf5';
+    ctx.fillRect(Math.round(cx) - 3, y + h, 6, 3);
+    ctx.fillRect(Math.round(cx) - 2, y + h + 3, 3, 2);
+    ctx.fillStyle = accent || '#252f4d';
+    lines.forEach((l, i) => {
+      const lw = ctx.measureText(l).width;
+      ctx.fillText(l, Math.round(x + (w - lw) / 2), y + 15 + i * 14);
+    });
+  }
+
+  // state: { meId, drops, bubbles: {playerId: {text, color}}, feedAnim: {id, start}|null, frame }
+  function drawOffice(canvas, players, latestChatMap, frame, state) {
     const ctx = canvas.getContext('2d');
     ctx.imageSmoothingEnabled = false;
     const W = canvas.width, H = canvas.height;
+    state = state || {};
+    const meId = state.meId || null;
 
-    // 벽면
+    // 벽면 (위쪽 가구 줄 + 가운데 빈 벽)
     ctx.fillStyle = '#333f63';
-    ctx.fillRect(0, 0, W, 118);
+    ctx.fillRect(0, 0, W, TAMA.floorTop);
+    ctx.fillStyle = '#3b4870';
+    for (let y = 104; y < TAMA.floorTop; y += 14) ctx.fillRect(0, y, W, 1);
     ctx.fillStyle = '#252f4d';
-    ctx.fillRect(0, 114, W, 4);
+    ctx.fillRect(0, TAMA.floorTop - 4, W, 4);
 
     // 따뜻한 나무 바닥 타일
-    for (let y = 118; y < H; y += 24) {
+    for (let y = TAMA.floorTop; y < H; y += 24) {
       for (let x = 0; x < W; x += 36) {
         ctx.fillStyle = ((x / 36 + y / 24) % 2 === 0) ? '#b58352' : '#a87748';
         ctx.fillRect(x, y, 36, 24);
@@ -184,168 +289,204 @@ window.PixelArt = (function () {
         ctx.fillRect(x, y + 23, 36, 1);
       }
     }
+    // 다마고치 러그 (슬라임 자리)
+    ctx.fillStyle = '#6e3f4a';
+    ctx.fillRect(58, 170, 242, 96);
+    ctx.fillStyle = '#8e5260';
+    ctx.fillRect(62, 174, 234, 88);
+    ctx.fillStyle = '#a3626f';
+    for (let x = 70; x < 292; x += 16) ctx.fillRect(x, 216, 8, 2);
 
     // [핫스팟 1] 왼쪽 오락기 (미니게임)
     ctx.fillStyle = '#4c5e94';
-    ctx.fillRect(22, 78, 56, 70);
+    ctx.fillRect(14, 22, 50, 60);
     ctx.fillStyle = '#293459';
-    ctx.fillRect(20, 76, 60, 4);
-    ctx.fillRect(20, 76, 4, 74);
-    ctx.fillRect(76, 76, 4, 74);
+    ctx.fillRect(12, 20, 54, 4);
+    ctx.fillRect(12, 20, 4, 64);
+    ctx.fillRect(62, 20, 4, 64);
     ctx.fillStyle = ((frame >> 4) % 2 === 0) ? '#7ef2d4' : '#ffd95a';
-    ctx.fillRect(30, 88, 40, 26);
+    ctx.fillRect(20, 30, 36, 22);
     ctx.fillStyle = '#e87a48';
-    ctx.fillRect(32, 122, 10, 6);
+    ctx.fillRect(22, 60, 9, 5);
     ctx.fillStyle = '#e43b44';
-    ctx.fillRect(52, 122, 6, 6);
+    ctx.fillRect(40, 60, 6, 5);
     ctx.fillStyle = '#3b7dd8';
-    ctx.fillRect(62, 122, 6, 6);
-    drawTag(ctx, 20, 152, '🎮 미니게임');
+    ctx.fillRect(50, 60, 6, 5);
+    drawTag(ctx, 8, 86, '🎮 게임');
 
     // [핫스팟 2] 중앙 화이트보드 (자유게시판)
     ctx.fillStyle = '#f2ede0';
-    ctx.fillRect(112, 34, 104, 50);
+    ctx.fillRect(128, 12, 102, 44);
     ctx.fillStyle = '#5c6b94';
-    ctx.fillRect(110, 32, 108, 4);
-    ctx.fillRect(110, 84, 108, 4);
-    ctx.fillRect(110, 32, 4, 56);
-    ctx.fillRect(214, 32, 4, 56);
-    // 보드 위 메모
+    ctx.fillRect(126, 10, 106, 3);
+    ctx.fillRect(126, 56, 106, 3);
+    ctx.fillRect(126, 10, 3, 49);
+    ctx.fillRect(229, 10, 3, 49);
     ctx.fillStyle = '#e43b44';
-    ctx.fillRect(122, 44, 34, 4);
+    ctx.fillRect(136, 20, 34, 4);
     ctx.fillStyle = '#3b7dd8';
-    ctx.fillRect(122, 54, 62, 4);
+    ctx.fillRect(136, 30, 62, 4);
     ctx.fillStyle = '#3fb89c';
-    ctx.fillRect(122, 64, 48, 4);
+    ctx.fillRect(136, 40, 48, 4);
     ctx.fillStyle = '#f7d560';
-    ctx.fillRect(184, 46, 20, 18);
-    drawTag(ctx, 126, 92, '📋 게시판');
+    ctx.fillRect(200, 20, 20, 18);
+    drawTag(ctx, 146, 62, '📋 게시판');
 
     // [핫스팟 3] 오른쪽 트로피 선반 (랭킹)
     ctx.fillStyle = '#734a24';
-    ctx.fillRect(252, 48, 80, 66);
+    ctx.fillRect(290, 20, 60, 62);
     ctx.fillStyle = '#9e6b3b';
-    ctx.fillRect(256, 52, 72, 26);
-    ctx.fillRect(256, 84, 72, 26);
-    // 금/은/동 트로피
+    ctx.fillRect(293, 23, 54, 26);
+    ctx.fillRect(293, 53, 54, 26);
     ctx.fillStyle = '#f7d560';
-    ctx.fillRect(266, 58, 12, 14);
-    ctx.fillRect(269, 72, 6, 4);
+    ctx.fillRect(299, 28, 11, 13);
+    ctx.fillRect(302, 41, 5, 4);
     ctx.fillStyle = '#d4deed';
-    ctx.fillRect(286, 62, 10, 10);
+    ctx.fillRect(317, 32, 9, 9);
     ctx.fillStyle = '#e8935c';
-    ctx.fillRect(306, 64, 10, 8);
-    drawTag(ctx, 264, 118, '🏆 랭킹');
+    ctx.fillRect(333, 34, 9, 7);
+    drawTag(ctx, 292, 86, '🏆 랭킹');
 
-    // 사무실 책상 3개 (퇴사한 3인방의 자리)
-    const desks = [[34, 198], [134, 198], [234, 198]];
-    desks.forEach(([dx, dy]) => {
-      // 책상 상판
-      ctx.fillStyle = '#d6a470';
-      ctx.fillRect(dx, dy, 80, 34);
-      ctx.fillStyle = '#784e27';
-      ctx.fillRect(dx, dy, 80, 3);
-      ctx.fillRect(dx, dy + 31, 80, 3);
-      ctx.fillRect(dx, dy, 3, 34);
-      ctx.fillRect(dx + 77, dy, 3, 34);
-      // 모니터
-      ctx.fillStyle = '#334066';
-      ctx.fillRect(dx + 22, dy - 12, 34, 22);
-      ctx.fillStyle = '#7ef2d4';
-      ctx.fillRect(dx + 26, dy - 8, 26, 14);
-      // 커피잔
-      ctx.fillStyle = '#fff5e0';
-      ctx.fillRect(dx + 62, dy + 10, 8, 8);
-      ctx.fillStyle = '#8a5228';
-      ctx.fillRect(dx + 64, dy + 11, 4, 3);
-    });
-
-    // [핫스팟 5] 왼쪽 아래 상점 (슬라임 꾸미기)
-    // 차양
-    for (let i = 0; i < 6; i++) {
+    // [핫스팟 5] 왼쪽 벽 아래 상점
+    for (let i = 0; i < 5; i++) {
       ctx.fillStyle = i % 2 === 0 ? '#e8574f' : '#fff5e0';
-      ctx.fillRect(12 + i * 10, 286, 10, 10);
+      ctx.fillRect(6 + i * 10, 110, 10, 8);
     }
     ctx.fillStyle = '#8c3530';
-    ctx.fillRect(10, 284, 64, 3);
-    ctx.fillRect(10, 296, 64, 2);
-    // 진열장
+    ctx.fillRect(4, 108, 54, 2);
+    ctx.fillRect(4, 118, 54, 2);
     ctx.fillStyle = '#734a24';
-    ctx.fillRect(14, 298, 56, 40);
+    ctx.fillRect(8, 120, 46, 22);
     ctx.fillStyle = '#9e6b3b';
-    ctx.fillRect(17, 301, 50, 22);
-    // 진열된 색색의 슬라임 병
+    ctx.fillRect(10, 122, 42, 18);
     ['#6be5c8', '#ffd95a', '#b8a8ff', '#86c5f5'].forEach((c, i) => {
-      const jx = 20 + i * 12;
-      ctx.fillStyle = '#252f4d';
-      ctx.fillRect(jx, 306, 9, 13);
+      const jx = 13 + i * 10;
       ctx.fillStyle = c;
-      ctx.fillRect(jx + 1, 309, 7, 9);
-      ctx.fillRect(jx + 2, 307, 5, 2);
+      ctx.fillRect(jx, 127, 7, 10);
+      ctx.fillRect(jx + 1, 125, 5, 2);
       ctx.fillStyle = '#ffffff';
-      ctx.fillRect(jx + 2, 310, 2, 2);
+      ctx.fillRect(jx + 1, 128, 2, 2);
     });
-    ctx.fillStyle = '#f7d560';
-    ctx.fillRect(20, 328, 44, 6);
-    drawTag(ctx, 16, 342, '🛒 상점');
+    drawTag(ctx, 6, 144, '🛒 상점');
 
-    // [핫스팟 4] 커피 라운지 (채팅)
-    ctx.fillStyle = '#5c4673';
-    ctx.fillRect(246, 292, 88, 52);
+    // [핫스팟 4] 오른쪽 벽 아래 커피 라운지 (채팅)
     ctx.fillStyle = '#39284a';
-    ctx.fillRect(244, 290, 92, 4);
-    ctx.fillRect(244, 342, 92, 4);
+    ctx.fillRect(298, 110, 56, 32);
+    ctx.fillStyle = '#5c4673';
+    ctx.fillRect(300, 112, 52, 28);
     ctx.fillStyle = '#e0b889';
-    ctx.fillRect(266, 304, 48, 26);
+    ctx.fillRect(308, 124, 36, 12);
     ctx.fillStyle = '#fff5e0';
-    ctx.fillRect(276, 310, 8, 8);
-    ctx.fillRect(296, 312, 8, 8);
-    drawTag(ctx, 256, 350, '💬 채팅존');
+    ctx.fillRect(314, 120, 7, 8);
+    ctx.fillRect(331, 121, 7, 8);
+    drawTag(ctx, 298, 144, '💬 채팅');
 
-    // 접속 중인 플레이어 아바타 그리기
-    const spots = [
-      [58, 242],
-      [158, 242],
-      [258, 242],
-      [110, 302],
-      [176, 302],
-    ];
-    const list = players.length ? players : [{ id: 'me', nickname: '나' }];
+    // 벽시계
+    ctx.fillStyle = '#252f4d';
+    ctx.fillRect(84, 112, 22, 22);
+    ctx.fillStyle = '#fffdf5';
+    ctx.fillRect(86, 114, 18, 18);
+    ctx.fillStyle = '#394466';
+    ctx.fillRect(94, 117, 2, 7);
+    ctx.fillRect(94, 122, 6, 2);
+
+    // 화분
+    ctx.fillStyle = '#8c4a2a';
+    ctx.fillRect(250, 140, 18, 16);
+    ctx.fillStyle = '#5e3019';
+    ctx.fillRect(250, 140, 18, 2);
+    ctx.fillStyle = '#2f7d45';
+    ctx.fillRect(252, 128, 5, 12);
+    ctx.fillRect(259, 124, 5, 16);
+    ctx.fillRect(264, 130, 4, 10);
+    ctx.fillStyle = '#4fb368';
+    ctx.fillRect(253, 129, 2, 4);
+    ctx.fillRect(260, 126, 2, 5);
+
+    // 플레이어 정렬: 내가 맨 앞(가운데), 나머지는 양옆
     const MA = window.MonkeyAvatar;
-    list.slice(0, 5).forEach((p, idx) => {
-      const [bx, by] = spots[idx % spots.length];
-      const bob = Math.sin(frame / 10 + idx * 1.7) > 0 ? 0 : -2;
-      // 원숭이 아바타: 색은 목록 순서가 아니라 플레이어 id 기준으로 결정
-      const pal = MA.palette(MA.resolveColorIndex(p));
-      drawSprite(ctx, MA.OFFICE, pal, bx, by + bob - 2, 2, idx % 2 === 1);
-      if (window.SlimeHats) SlimeHats.drawOnSprite(ctx, SlimeHats.resolveHat(p), MA.OFFICE, bx, by + bob - 2, 2, idx % 2 === 1);
-      const cxAvatar = bx + 16; // 16px 폭 * 2배 / 2
+    let list = players.length ? players.slice() : [{ id: meId || 'me', nickname: '나' }];
+    if (meId && !list.some((p) => p.id === meId)) list.unshift({ id: meId, nickname: '나' });
+    const mine = meId ? list.find((p) => p.id === meId) : list[0];
+    const others = list.filter((p) => p !== mine);
+    const slots = [[163, 206]];
+    const sideSlots = [[92, 214], [236, 214], [62, 176], [266, 176], [128, 172], [200, 172]];
+    const placed = [{ p: mine, x: slots[0][0], y: slots[0][1], me: true }];
+    others.slice(0, 6).forEach((p, i) => placed.push({ p, x: sideSlots[i][0], y: sideSlots[i][1], me: false }));
+
+    // 밥그릇 (내 슬라임 앞)
+    drawBowl(ctx, 166, 250);
+
+    // 바닥에 싼 돈
+    const drops = Array.isArray(state.drops) ? state.drops : [];
+    const hitBoxes = [];
+    drops.forEach((d) => {
+      const [x, y] = slotPos(Number(d.slot) || 0);
+      drawMoneyPile(ctx, x, y, frame, Number(d.id) || 0);
+      // 금액 라벨
+      ctx.font = 'bold 9px monospace';
+      const label = '₩' + d.amount;
+      const lw = ctx.measureText(label).width;
+      ctx.fillStyle = 'rgba(26, 32, 54, 0.85)';
+      ctx.fillRect(x + 12 - Math.round(lw / 2) - 2, y + 17, lw + 4, 11);
+      ctx.fillStyle = d.ownerId === meId ? '#f7d560' : '#bfe3ff';
+      ctx.fillText(label, x + 12 - Math.round(lw / 2), y + 26);
+      hitBoxes.push({ id: d.id, x: x - 6, y: y - 6, w: 36, h: 36 });
+    });
+    canvas._moneyHits = hitBoxes;
+
+    // 슬라임 그리기 (다른 유저 먼저, 내가 위에)
+    const order = placed.slice().reverse();
+    const bubblesLater = [];
+    order.forEach((it) => {
+      const idx = placed.indexOf(it);
+      const scale = it.me ? 3 : 2;
+      const size = 16 * scale;
+      const bx = Math.round(it.x - size / 2);
+      let bob = Math.sin(frame / 10 + idx * 1.7) > 0 ? 0 : -2;
+      // 밥 먹고 통통 튀는 연출
+      if (state.feedAnim && state.feedAnim.id === it.p.id) {
+        const dt = frame - state.feedAnim.start;
+        if (dt >= 0 && dt < 40) bob -= Math.round(Math.abs(Math.sin(dt / 3)) * 8);
+      }
+      const by = it.y - 18 * scale + bob;
+      const flip = !it.me && it.x > 179;
+      const pal = MA.palette(MA.resolveColorIndex(it.p));
+      // 그림자
+      ctx.fillStyle = 'rgba(60, 38, 18, 0.3)';
+      ctx.fillRect(bx + 4, it.y - 3, size - 8, 3);
+      drawSprite(ctx, MA.OFFICE, pal, bx, by, scale, flip);
+      if (window.SlimeHats) SlimeHats.drawOnSprite(ctx, SlimeHats.resolveHat(it.p), MA.OFFICE, bx, by, scale, flip);
 
       // 닉네임 라벨
       ctx.font = 'bold 11px monospace';
-      const tw = ctx.measureText(p.nickname).width;
-      const lx = Math.round(cxAvatar - tw / 2);
-      ctx.fillStyle = 'rgba(26, 32, 54, 0.85)';
-      ctx.fillRect(lx - 4, by + 37, tw + 8, 15);
-      ctx.fillStyle = '#fffdf5';
-      ctx.fillText(p.nickname, lx, by + 48);
+      const name = it.p.nickname + (it.me && meId ? '' : '');
+      const tw = ctx.measureText(name).width;
+      const lx = Math.round(it.x - tw / 2);
+      const ly = it.y + 2;
+      ctx.fillStyle = it.me ? 'rgba(90, 62, 16, 0.9)' : 'rgba(26, 32, 54, 0.85)';
+      ctx.fillRect(lx - 4, ly, tw + 8, 15);
+      ctx.fillStyle = it.me ? '#ffe58a' : '#fffdf5';
+      ctx.fillText(name, lx, ly + 11);
 
-      // 최근 채팅 말풍선
-      const msg = latestChatMap[p.id];
-      if (msg) {
+      const topY = it.y - 18 * scale - 4;
+      const bub = state.bubbles && state.bubbles[it.p.id];
+      const msg = latestChatMap && latestChatMap[it.p.id];
+      if (bub) {
+        bubblesLater.push({ x: it.x, y: topY, text: bub.text, color: bub.color });
+      } else if (msg) {
         const shortMsg = msg.length > 10 ? msg.slice(0, 10) + '…' : msg;
-        const mw = ctx.measureText(shortMsg).width;
-        const mx = Math.max(8, Math.min(W - mw - 18, Math.round(cxAvatar - mw / 2)));
-        const my = by - (idx % 2 === 0 ? 22 : 40);
-        ctx.fillStyle = '#fffdf5';
-        ctx.fillRect(mx - 5, my, mw + 10, 16);
-        ctx.strokeStyle = '#394466';
-        ctx.lineWidth = 2;
-        ctx.strokeRect(mx - 5, my, mw + 10, 16);
-        ctx.fillStyle = '#252f4d';
-        ctx.fillText(shortMsg, mx, my + 12);
+        bubblesLater.push({ x: it.x, y: topY, text: shortMsg });
       }
     });
+    bubblesLater.forEach((b) => drawBubble(ctx, W, b.x, b.y, b.text, b.color));
+
+    // 다른 유저가 더 있으면 표시
+    if (others.length > 6) {
+      ctx.font = 'bold 10px monospace';
+      ctx.fillStyle = '#fffdf5';
+      ctx.fillText('+' + (others.length - 6) + '명', 300, 170);
+    }
   }
 
   function drawTag(ctx, x, y, text) {
@@ -469,6 +610,7 @@ window.PixelArt = (function () {
 
   return {
     OFFICE_HOTSPOTS,
+    slotPos,
     drawTitleBanner,
     drawOffice,
     drawVolleyball,

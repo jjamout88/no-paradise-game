@@ -303,14 +303,38 @@ window.MonkeyAvatar = (function () {
   };
 
   // 색 팔레트 (순서 고정: 인덱스로 저장/비교)
-  const PALETTE_KEYS = ['yellow', 'mint', 'coral', 'lavender', 'brown', 'sky'];
+  const PALETTE_KEYS = ['yellow', 'mint', 'coral', 'lavender', 'brown', 'sky', 'red', 'orange', 'lime', 'green', 'teal', 'blue', 'navy', 'purple', 'pink', 'magenta', 'peach', 'cream', 'olive', 'gray', 'charcoal', 'white', 'gold', 'cyan', 'rose', 'indigo', 'khaki', 'cherry', 'aqua', 'plum'];
   const PALETTES = {
-    yellow:   { o:'#8a5a12', H:'#fff1a8', h:'#fffbe0', F:'#ffd95a', D:'#e0b23a', e:'#4a2e0c', w:'#ffffff', c:'#f58c7a', u:'#8a4a22', S:'#78ccff' },
-    mint:     { o:'#1b6959', H:'#c9fff1', h:'#f4fffb', F:'#6be5c8', D:'#45bfa3', e:'#124238', w:'#ffffff', c:'#f08ca0', u:'#1d6b58', S:'#78ccff' },
-    coral:    { o:'#8c3530', H:'#ffd3c9', h:'#fff1ec', F:'#ff9685', D:'#dd7362', e:'#4f1b18', w:'#ffffff', c:'#f7d560', u:'#8c3530', S:'#78ccff' },
+    yellow: { o:'#8a5a12', H:'#fff1a8', h:'#fffbe0', F:'#ffd95a', D:'#e0b23a', e:'#4a2e0c', w:'#ffffff', c:'#f58c7a', u:'#8a4a22', S:'#78ccff' },
+    mint: { o:'#1b6959', H:'#c9fff1', h:'#f4fffb', F:'#6be5c8', D:'#45bfa3', e:'#124238', w:'#ffffff', c:'#f08ca0', u:'#1d6b58', S:'#78ccff' },
+    coral: { o:'#8c3530', H:'#ffd3c9', h:'#fff1ec', F:'#ff9685', D:'#dd7362', e:'#4f1b18', w:'#ffffff', c:'#f7d560', u:'#8c3530', S:'#78ccff' },
     lavender: { o:'#483b7a', H:'#e4ddff', h:'#f8f5ff', F:'#b8a8ff', D:'#9282dd', e:'#2c2252', w:'#ffffff', c:'#ff9eb5', u:'#483b7a', S:'#78ccff' },
-    brown:    { o:'#6b3a22', H:'#f6cfa6', h:'#fff0dc', F:'#d99a66', D:'#b8774a', e:'#3a2010', w:'#ffffff', c:'#ee8a72', u:'#6b3a22', S:'#78ccff' },
-    sky:      { o:'#24507f', H:'#d3ecff', h:'#f2faff', F:'#86c5f5', D:'#5da0d6', e:'#18365a', w:'#ffffff', c:'#f79aa8', u:'#24507f', S:'#78ccff' },
+    brown: { o:'#6b3a22', H:'#f6cfa6', h:'#fff0dc', F:'#d99a66', D:'#b8774a', e:'#3a2010', w:'#ffffff', c:'#ee8a72', u:'#6b3a22', S:'#78ccff' },
+    sky: { o:'#24507f', H:'#d3ecff', h:'#f2faff', F:'#86c5f5', D:'#5da0d6', e:'#18365a', w:'#ffffff', c:'#f79aa8', u:'#24507f', S:'#78ccff' },
+    red: { o:'#8b3d36', H:'#f8b5b5', h:'#fce1e1', F:'#ef5b5b', D:'#c74f4c', e:'#612b25', w:'#ffffff', c:'#f58c7a', u:'#98413b', S:'#78ccff' },
+    orange: { o:'#8e5928', H:'#fad2a7', h:'#fdeddc', F:'#f59a3c', D:'#cc8034', e:'#633c1c', w:'#ffffff', c:'#f58c7a', u:'#9b612b', S:'#78ccff' },
+    lime: { o:'#727936', H:'#def1b5', h:'#f2f9e1', F:'#b6e05a', D:'#9bb74b', e:'#515025', w:'#ffffff', c:'#f58c7a', u:'#7a863a', S:'#78ccff' },
+    green: { o:'#426a39', H:'#aee2b8', h:'#dff3e3', F:'#4cbf62', D:'#489d52', e:'#344727', w:'#ffffff', c:'#f58c7a', u:'#43753e', S:'#78ccff' },
+    teal: { o:'#35675c', H:'#a1dfdb', h:'#daf2f1', F:'#2fb8b0', D:'#31978f', e:'#2b453d', w:'#ffffff', c:'#f58c7a', u:'#347167', S:'#78ccff' },
+    blue: { o:'#434c80', H:'#afc4ff', h:'#dfe8ff', F:'#4d7dff', D:'#4969cc', e:'#343453', w:'#ffffff', c:'#f58c7a', u:'#445290', S:'#78ccff' },
+    navy: { o:'#3b3752', H:'#a8b0d2', h:'#dcdfed', F:'#3d4f9a', D:'#3c467d', e:'#2f2737', w:'#ffffff', c:'#f58c7a', u:'#3c3a5c', S:'#78ccff' },
+    purple: { o:'#663e74', H:'#d2b6f3', h:'#ede2fa', F:'#9b5de5', D:'#8650b8', e:'#4a2b4c', w:'#ffffff', c:'#f58c7a', u:'#6c4283', S:'#78ccff' },
+    pink: { o:'#935467', H:'#ffcce6', h:'#ffebf5', F:'#ff8ec8', D:'#d477a1', e:'#663944', w:'#ffffff', c:'#f58c7a', u:'#a05b74', S:'#78ccff' },
+    magenta: { o:'#853a67', H:'#f1b3e6', h:'#f9e1f5', F:'#e056c8', D:'#bb4ba1', e:'#5d2944', w:'#ffffff', c:'#f58c7a', u:'#903e74', S:'#78ccff' },
+    peach: { o:'#93654b', H:'#ffddca', h:'#fff2ea', F:'#ffb48a', D:'#d49471', e:'#664432', w:'#ffffff', c:'#f58c7a', u:'#a06f53', S:'#78ccff' },
+    cream: { o:'#8d795c', H:'#faf2db', h:'#fdfaf1', F:'#f3e2b0', D:'#cab88f', e:'#62513d', w:'#ffffff', c:'#f58c7a', u:'#9a8767', S:'#78ccff' },
+    olive: { o:'#5e5928', H:'#cad2a7', h:'#eaeddc', F:'#8a9a3c', D:'#788034', e:'#453c1c', w:'#ffffff', c:'#f58c7a', u:'#64612b', S:'#78ccff' },
+    gray: { o:'#655d5f', H:'#d2d6de', h:'#edeef2', F:'#9aa3b5', D:'#858792', e:'#493f3e', w:'#ffffff', c:'#f58c7a', u:'#6c666a', S:'#78ccff' },
+    charcoal: { o:'#494143', H:'#b6bac2', h:'#e2e3e7', F:'#5c6578', D:'#555763', e:'#382e2d', w:'#ffffff', c:'#f58c7a', u:'#4c464a', S:'#78ccff' },
+    white: { o:'#8e8076', H:'#faf9f6', h:'#fdfcfb', F:'#f4f1ea', D:'#cbc4bc', e:'#63554d', w:'#ffffff', c:'#f58c7a', u:'#9b8f85', S:'#78ccff' },
+    gold: { o:'#856527', H:'#f1dda6', h:'#f9f2dc', F:'#e0b43a', D:'#bb9433', e:'#5d441c', w:'#ffffff', c:'#f58c7a', u:'#906f2a', S:'#78ccff' },
+    cyan: { o:'#487479', H:'#b5edf8', h:'#e1f8fc', F:'#5ad6ef', D:'#53afc0', e:'#374d4e', w:'#ffffff', c:'#f58c7a', u:'#4b8188', S:'#78ccff' },
+    rose: { o:'#88444b', H:'#f5bcca', h:'#fbe4ea', F:'#e86a8a', D:'#c25b71', e:'#5f2f32', w:'#ffffff', c:'#f58c7a', u:'#944853', S:'#78ccff' },
+    indigo: { o:'#50406d', H:'#bcb8ed', h:'#e4e3f8', F:'#6a62d6', D:'#5f54ac', e:'#3c2d47', w:'#ffffff', c:'#f58c7a', u:'#53447b', S:'#78ccff' },
+    khaki: { o:'#725e3d', H:'#dfd6bc', h:'#f2efe4', F:'#b7a56a', D:'#9c8958', e:'#513f29', w:'#ffffff', c:'#f58c7a', u:'#7b6743', S:'#78ccff' },
+    cherry: { o:'#802f39', H:'#eda8b8', h:'#f8dce3', F:'#d63d62', D:'#b43852', e:'#5a2227', w:'#ffffff', c:'#f58c7a', u:'#8b313e', S:'#78ccff' },
+    aqua: { o:'#417165', H:'#aeeae4', h:'#def7f4', F:'#4ad0c4', D:'#46aa9e', e:'#334c42', w:'#ffffff', c:'#f58c7a', u:'#427d71', S:'#78ccff' },
+    plum: { o:'#69364a', H:'#d5afc9', h:'#eedfe9', F:'#a24d86', D:'#8b446e', e:'#4c2731', w:'#ffffff', c:'#f58c7a', u:'#703951', S:'#78ccff' },
   };
 
   function hashString(str) {
