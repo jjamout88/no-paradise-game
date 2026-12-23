@@ -81,6 +81,9 @@ window.GameAPI = (function () {
     async rerollAvatar(current) {
       return this.req('/api/shop/reroll', { method: 'POST', body: JSON.stringify({ current }) });
     }
+    async changeNickname(nickname) {
+      return this.req('/api/shop/nickname', { method: 'POST', body: JSON.stringify({ nickname }) });
+    }
 
     // 다마고치 사무소
     async officeState() { return this.req('/api/office/state'); }
@@ -354,6 +357,12 @@ window.GameAPI = (function () {
         if (!this.missingFn(e, 'paradise_pick_money')) throw e;
         throw new Error('온라인 돈 줍기는 아직 준비 중이야.');
       }
+    }
+
+    async changeNickname(nickname) {
+      const res = await this.rpc('paradise_change_nickname', { p_code: this.code, p_nickname: nickname });
+      if (res && res.player) this.me = res.player;
+      return res;
     }
 
     // 온라인에서 서버에 저장된 색 (DB 함수가 아직 없으면 null)

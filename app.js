@@ -385,9 +385,58 @@
   }
   function openShop() {
     renderShop('');
+    showNickForm(false);
     $('modal-shop').classList.remove('hide');
   }
   $('btn-shop-close').addEventListener('click', () => $('modal-shop').classList.add('hide'));
+
+  // ---- 상점: 닉 변경권 (₩1,000, 성공했을 때만 차감) ----
+  let nickBusy = false;
+  function showNickForm(show) {
+    $('form-shop-nick').classList.toggle('hide', !show);
+    if (show) {
+      $('input-shop-nick').value = '';
+      setTimeout(() => $('input-shop-nick').focus(), 50);
+    }
+  }
+  $('btn-shop-nick').addEventListener('click', () => {
+    if (!me) return;
+    SFX.click();
+    const hidden = $('form-shop-nick').classList.contains('hide');
+    renderShop('');
+    showNickForm(hidden);
+  });
+  $('btn-shop-nick-cancel').addEventListener('click', () => { showNickForm(false); renderShop(''); });
+  $('form-shop-nick').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (nickBusy || !me) return;
+    const nick = $('input-shop-nick').value.trim();
+    SFX.click();
+    if (nick.length < 2 || nick.length > 10) { renderShop('닉네임은 2~10글자로 정해줘.', 'bad'); return; }
+    if (nick === me.nickname) { renderShop('지금 닉네임과 같아서 바꾸지 않았어. 돈은 안 빠졌어.', ''); return; }
+    nickBusy = true;
+    try {
+      const res = await GameAPI.changeNickname(nick);
+      if (res && res.player) me = res.player;
+      if (res && res.changed === false) {
+        renderShop('지금 닉네임과 같아서 바꾸지 않았어. 돈은 안 빠졌어.', '');
+        return;
+      }
+      const mine = onlinePlayers.find((p) => p.id === me.id);
+      if (mine) { mine.nickname = me.nickname; mine.cash = me.cash; }
+      if (GameAPI.trackLobbyPresence) GameAPI.trackLobbyPresence();
+      updateHud();
+      showNickForm(false);
+      loadChatHistory();
+      loadBoard();
+      SFX.ok();
+      renderShop('닉네임이 ' + me.nickname + '(으)로 바뀌었어! -₩1,000', 'ok');
+    } catch (err) {
+      renderShop(err.message || '닉네임을 바꾸지 못했어.', 'bad');
+    } finally {
+      nickBusy = false;
+    }
+  });
   $('modal-shop').addEventListener('click', (e) => { if (e.target === $('modal-shop')) $('modal-shop').classList.add('hide'); });
   let shopBusy = false;
   $('btn-shop-reroll').addEventListener('click', async () => {
