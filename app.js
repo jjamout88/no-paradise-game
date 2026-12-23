@@ -518,11 +518,14 @@
     try {
       const res = await GameAPI.drawHat();
       const ownedBefore = myOwnedHats();
+      const hatBefore = me.hat;
       if (res.player) me = res.player;
-      me.hat = res.hat;
+      // 중복 모자는 버리고, 지금 쓰고 있던 모자를 유지
+      if (res.duplicate) me.hat = (res.player && res.player.hat !== undefined) ? res.player.hat : hatBefore;
+      else me.hat = res.hat;
       const owned = Array.isArray(me.hatsOwned) && me.hatsOwned.length ? me.hatsOwned : (ownedBefore.includes(res.hat) ? ownedBefore : ownedBefore.concat([res.hat]));
       me.hatsOwned = owned;
-      saveLocalHats(res.hat, owned);
+      saveLocalHats(me.hat, owned);
       syncMineAvatar();
       updateHud();
       const h = SlimeHats.get(res.hat);
@@ -546,7 +549,7 @@
       const key = myAvatarColorKey();
       PixelArt.drawAvatarPreview(cv, MA.palette(key), res.hat);
       $('hat-result-name').textContent = h.name;
-      $('hat-result-dup').textContent = res.duplicate ? '이미 가지고 있던 모자라 다시 썼어.' : '새 모자! 바로 썼어.';
+      $('hat-result-dup').textContent = res.duplicate ? '이미 가지고 있던 모자라 버렸어.' : '새 모자! 바로 썼어.';
       renderShop('모자 뽑기 완료! -₩100', 'ok');
       if (h.rank === 'legend' || h.rank === 'epic') SFX.score(); else SFX.ok();
     } catch (e) {
