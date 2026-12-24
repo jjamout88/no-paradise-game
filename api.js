@@ -80,8 +80,13 @@ window.GameAPI = (function () {
     async getChat() { return this.req('/api/chat'); }
     async drawHat() { return this.req('/api/shop/hat', { method: 'POST', body: '{}' }); }
     async equipHat(hat) { return this.req('/api/shop/equip', { method: 'POST', body: JSON.stringify({ hat: hat || null }) }); }
-    async submitJump(coins, meters) { return this.req('/api/jump/submit', { method: 'POST', body: JSON.stringify({ coins, meters }) }); }
+    async drawDecor() { return this.req('/api/shop/decor', { method: 'POST', body: '{}' }); }
+    async equipDecor(decor) { return this.req('/api/shop/equip-decor', { method: 'POST', body: JSON.stringify({ decor: decor || null }) }); }
+    async drawBubble() { return this.req('/api/shop/bubble', { method: 'POST', body: '{}' }); }
+    async equipBubble(slot, item) { return this.req('/api/shop/equip-bubble', { method: 'POST', body: JSON.stringify({ slot, item: item || null }) }); }
+    async submitJump(coins, meters, reward) { return this.req('/api/jump/submit', { method: 'POST', body: JSON.stringify({ coins, meters, reward }) }); }
     async submitVbCpu(won) { return this.req('/api/volleyball/cpu', { method: 'POST', body: JSON.stringify({ won: !!won }) }); }
+    async submitTurf(rank, percent) { return this.req('/api/turf/submit', { method: 'POST', body: JSON.stringify({ rank, percent }) }); }
     async rerollAvatar(current) {
       return this.req('/api/shop/reroll', { method: 'POST', body: JSON.stringify({ current }) });
     }
@@ -92,6 +97,7 @@ window.GameAPI = (function () {
     // 다마고치 사무소
     async officeState() { return this.req('/api/office/state'); }
     async feedSlime() { return this.req('/api/office/feed', { method: 'POST', body: '{}' }); }
+    async scatterMoney() { return this.req('/api/office/scatter-money', { method: 'POST', body: '{}' }); }
     async pickMoney(id) { return this.req('/api/office/pick', { method: 'POST', body: JSON.stringify({ id }) }); }
 
     onEvent(fn) {
@@ -172,6 +178,12 @@ window.GameAPI = (function () {
       this.vbRoom = null; // advertised presence room info (host only)
       this.vbMatch = null; // { roomId, matchId, p1, p2, state, inp1, inp2, timer, dailyCount, ended }
       this.knownRooms = [];
+      this.turfCh = null;
+      this.turfRole = null;
+      this.turfRoom = null;
+      this.turfSlots = [];
+      this.turfMatch = null;
+      this.knownTurfRooms = [];
       this.failedLogins = [];
     }
 
@@ -226,6 +238,27 @@ window.GameAPI = (function () {
       this.me = res.player;
       this.trackLobbyPresence();
       return res;
+    }
+
+    async submitTurf(rank, percent) {
+      try {
+        const res = await this.rpc('paradise_submit_turf', {
+          p_code: this.code,
+          p_rank: Math.max(1, Math.min(3, Math.floor(Number(rank) || 3))),
+          p_percent: Math.max(0, Math.min(100, Math.round(Number(percent) || 0))),
+        });
+        if (res && res.player) {
+          this.me = res.player;
+          this.trackLobbyPresence();
+        }
+        return res;
+      } catch (e) {
+        const m = String((e && e.message) || '');
+        if (m.includes('Could not find the function') || m.includes('paradise_submit_turf') || m.includes('404')) {
+          return { rank, percent, cashDelta: 0, unavailable: true, message: '온라인 땅따먹기 보상 정산은 아직 준비 중이야.' };
+        }
+        throw e;
+      }
     }
 
     // 끝없이 쌓기 보상. 온라인 DB에 RPC가 아직 없으면 null 을 돌려주고 게임은 계속 진행
@@ -349,10 +382,93 @@ window.GameAPI = (function () {
         return { player: { ...this.me, hat: hat || 'none' }, localOnly: true };
       }
     }
-    async submitJump(coins, meters) {
+    localDecors() {
       try {
-        return await this.rpc('paradise_submit_jump', { p_code: this.code, p_coins: Math.max(0, Math.floor(Number(coins) || 0)), p_meters: Math.max(0, Math.floor(Number(meters) || 0)) });
+        const obj = JSON.parse(localStorage.getItem('paradise_avatar_decors') || '{}') || {};
+        return this.me && obj[this.me.id] ? obj[this.me.id] : null;
+      } catch (_) { return null; }
+    }
+    saveLocalDecors(decor, owned) {
+      try {
+        const obj = JSON.parse(localStorage.getItem('paradise_avatar_decors') || '{}') || {};
+        obj[this.me.id] = { decor: decor || null, owned: owned || [] };
+        localStorage.setItem('paradise_avatar_decors', JSON.stringify(obj));
+      } catch (_) {}
+    }
+    async drawDecor() {
+      try {
+        return await this.rpc('paradise_draw_decor', { p_code: this.code });
       } catch (e) {
+        if (!this.missingFn(e, 'paradise_draw_decor')) throw e;
+        // 온라인 DB에 장식 기능이 아직 없으면 뽑지 않고 알려줌 (캐쉬는 서버에서만 바꿀 수 있음)
+        throw new Error('온라인 장식 뽑기는 아직 준비 중이야.');
+      }
+    }
+    async equipDecor(decor) {
+      try {
+        return await this.rpc('paradise_equip_decor', { p_code: this.code, p_decor: decor || null });
+      } catch (e) {
+        if (!this.missingFn(e, 'paradise_equip_decor')) throw e;
+        const st = this.localDecors() || { owned: [] };
+        if (decor && !(st.owned || []).includes(decor)) throw new Error('아직 가지고 있지 않은 장식이야.');
+        this.saveLocalDecors(decor, st.owned || []);
+        return { player: { ...this.me, decor: decor || 'none' }, localOnly: true };
+      }
+    }
+    localBubbles() {
+      try {
+        const obj = JSON.parse(localStorage.getItem('paradise_avatar_bubbles') || '{}') || {};
+        return this.me && obj[this.me.id] ? obj[this.me.id] : null;
+      } catch (_) { return null; }
+    }
+    saveLocalBubbles(color, shape, owned) {
+      try {
+        const obj = JSON.parse(localStorage.getItem('paradise_avatar_bubbles') || '{}') || {};
+        obj[this.me.id] = { color: color || null, shape: shape || null, owned: owned || [] };
+        localStorage.setItem('paradise_avatar_bubbles', JSON.stringify(obj));
+      } catch (_) {}
+    }
+    async drawBubble() {
+      try {
+        return await this.rpc('paradise_draw_bubble', { p_code: this.code });
+      } catch (e) {
+        if (!this.missingFn(e, 'paradise_draw_bubble')) throw e;
+        throw new Error('온라인 말풍선 뽑기는 아직 준비 중이야.');
+      }
+    }
+    async equipBubble(slot, item) {
+      try {
+        return await this.rpc('paradise_equip_bubble', { p_code: this.code, p_slot: slot, p_item: item || null });
+      } catch (e) {
+        if (!this.missingFn(e, 'paradise_equip_bubble')) throw e;
+        const st = this.localBubbles() || { owned: [] };
+        const owned = (st.owned || []).concat(['bubble_white', 'shape_square']);
+        if (item && !owned.includes(item)) throw new Error('아직 가지고 있지 않은 말풍선이야.');
+        const color = slot === 'color' ? (item || null) : (st.color || null);
+        const shape = slot === 'shape' ? (item || null) : (st.shape || null);
+        this.saveLocalBubbles(color, shape, st.owned || []);
+        return { player: { ...this.me, bubbleColor: color, bubbleShape: shape }, localOnly: true };
+      }
+    }
+    async submitJump(coins, meters, reward) {
+      const p_coins = Math.max(0, Math.floor(Number(coins) || 0));
+      const p_meters = Math.max(0, Math.floor(Number(meters) || 0));
+      const hasReward = reward !== undefined && reward !== null && Number.isFinite(Number(reward));
+      try {
+        const params = hasReward
+          ? { p_code: this.code, p_coins, p_meters, p_reward: Math.max(0, Math.floor(Number(reward))) }
+          : { p_code: this.code, p_coins, p_meters };
+        return await this.rpc('paradise_submit_jump', params);
+      } catch (e) {
+        if (hasReward && this.missingFn(e, 'paradise_submit_jump')) {
+          // 라이브 DB에 아직 p_reward 버전 SQL이 안 올라갔으면 구버전 3인자 호출로 안전하게 폴백
+          try {
+            return await this.rpc('paradise_submit_jump', { p_code: this.code, p_coins, p_meters });
+          } catch (e2) {
+            if (!this.missingFn(e2, 'paradise_submit_jump')) throw e2;
+            return { unavailable: true };
+          }
+        }
         if (!this.missingFn(e, 'paradise_submit_jump')) throw e;
         return { unavailable: true };
       }
@@ -380,6 +496,14 @@ window.GameAPI = (function () {
       } catch (e) {
         if (!this.missingFn(e, 'paradise_feed_slime')) throw e;
         throw new Error('온라인 밥 주기는 아직 준비 중이야.');
+      }
+    }
+    async scatterMoney() {
+      try {
+        return await this.rpc('paradise_scatter_money', { p_code: this.code });
+      } catch (e) {
+        if (!this.missingFn(e, 'paradise_scatter_money')) throw e;
+        throw new Error('온라인 돈 뿌리기는 아직 준비 중이야.');
       }
     }
     async pickMoney(id) {
@@ -440,8 +564,9 @@ window.GameAPI = (function () {
         nickname: this.me.nickname,
         cash: this.me.cash,
         avatarColor: this.me.avatarColor || this.localAvatarColor() || null,
-        hat: this.me.hat,
+        hat: this.me.hat, decor: this.me.decor, bubbleColor: this.me.bubbleColor || null, bubbleShape: this.me.bubbleShape || null,
         vbRoom: this.vbRoom,
+        turfRoom: this.turfRoom,
       }).catch(() => {});
     }
 
@@ -460,21 +585,27 @@ window.GameAPI = (function () {
           const st = ch.presenceState();
           const players = [];
           const rooms = [];
+          const turfRooms = [];
           const seenP = new Set();
           Object.values(st).forEach((arr) => {
             arr.forEach((entry) => {
               if (entry.id && !seenP.has(entry.id)) {
                 seenP.add(entry.id);
-                players.push({ id: entry.id, nickname: entry.nickname, cash: entry.cash, avatarColor: entry.avatarColor || null, hat: entry.hat });
+                players.push({ id: entry.id, nickname: entry.nickname, cash: entry.cash, avatarColor: entry.avatarColor || null, hat: entry.hat, decor: entry.decor, bubbleColor: entry.bubbleColor || null, bubbleShape: entry.bubbleShape || null });
               }
               if (entry.vbRoom && entry.vbRoom.id) {
                 rooms.push(entry.vbRoom);
               }
+              if (entry.turfRoom && entry.turfRoom.id) {
+                turfRooms.push(entry.turfRoom);
+              }
             });
           });
           this.knownRooms = rooms;
+          this.knownTurfRooms = turfRooms;
           this.emit({ type: 'online_players', players });
           this.emit({ type: 'vb_rooms', rooms });
+          this.emit({ type: 'turf_rooms', rooms: turfRooms });
         });
 
         ch.on('broadcast', { event: 'chat_message' }, ({ payload }) => {
@@ -495,6 +626,7 @@ window.GameAPI = (function () {
 
     disconnectRealtime() {
       this.leaveVbRoom();
+      this.leaveTurfRoom();
       if (this.lobbyCh) {
         this.sb.removeChannel(this.lobbyCh);
         this.lobbyCh = null;
@@ -544,7 +676,224 @@ window.GameAPI = (function () {
         }
         return true;
       }
+      if (obj.type === 'turf_list') {
+        this.emit({ type: 'turf_rooms', rooms: this.knownTurfRooms || [] });
+        return true;
+      }
+      if (obj.type === 'turf_create') {
+        this.createTurfRoom();
+        return true;
+      }
+      if (obj.type === 'turf_join') {
+        this.joinTurfRoom(obj.roomId);
+        return true;
+      }
+      if (obj.type === 'turf_start') {
+        if (this.turfRole === 'host') this.startHostTurf();
+        return true;
+      }
+      if (obj.type === 'turf_leave') {
+        this.leaveTurfRoom();
+        return true;
+      }
+      if (obj.type === 'turf_input') {
+        const d = (obj.dir === 'up' || obj.dir === 'down' || obj.dir === 'left' || obj.dir === 'right') ? obj.dir : null;
+        if (this.turfRole === 'host' && this.turfMatch) {
+          this.turfMatch.inputs[1] = d;
+        } else if (this.turfRole === 'guest' && this.turfCh) {
+          this.turfCh.send({ type: 'broadcast', event: 'turf_input', payload: { id: this.me.id, dir: d } });
+        }
+        return true;
+      }
       return false;
+    }
+
+    createTurfRoom() {
+      this.leaveTurfRoom();
+      const roomId = 'TF-' + Math.random().toString(36).slice(2, 7).toUpperCase();
+      this.turfRole = 'host';
+      const hostP = { team: 1, id: this.me.id, nickname: this.me.nickname, avatarColor: this.me.avatarColor || this.localAvatarColor() || null, hat: this.me.hat, decor: this.me.decor };
+      this.turfSlots = [hostP];
+      this.turfRoom = { id: roomId, status: 'waiting', hostId: this.me.id, hostName: this.me.nickname, count: 1, maxPlayers: 3 };
+      const ch = this.sb.channel('paradise:turf:' + roomId, { config: { broadcast: { self: false }, presence: { key: this.me.id } } });
+      this.turfCh = ch;
+      ch.on('broadcast', { event: 'turf_join_req' }, ({ payload }) => {
+        if (!payload || !payload.player || this.turfRole !== 'host' || (this.turfMatch && !this.turfMatch.ended)) return;
+        if (this.turfSlots.length >= 3 || this.turfSlots.some((p) => p.id === payload.player.id)) return;
+        const team = this.turfSlots.length + 1;
+        this.turfSlots.push({ ...payload.player, team });
+        this.turfRoom = { ...this.turfRoom, count: this.turfSlots.length };
+        this.trackLobbyPresence();
+        const upd = { roomId, players: this.turfSlots.map((p) => ({ team: p.team, id: p.id, nickname: p.nickname })) };
+        ch.send({ type: 'broadcast', event: 'turf_room_update', payload: upd });
+        this.emit({ type: 'turf_room_update', ...upd, team: 1, isHost: true });
+        if (this.turfSlots.length === 3) this.startHostTurf();
+      });
+      ch.on('broadcast', { event: 'turf_input' }, ({ payload }) => {
+        if (!this.turfMatch || !payload) return;
+        const slot = this.turfSlots.find((p) => p.id === payload.id);
+        if (slot) this.turfMatch.inputs[slot.team] = payload.dir || null;
+      });
+      ch.subscribe((status) => {
+        if (status === 'SUBSCRIBED') {
+          ch.track({ id: this.me.id, nickname: this.me.nickname, role: 'host' });
+          this.trackLobbyPresence();
+          this.emit({ type: 'turf_joined', roomId, team: 1, isHost: true, players: [{ team: 1, id: this.me.id, nickname: this.me.nickname }] });
+        }
+      });
+    }
+
+    joinTurfRoom(roomId) {
+      const target = (this.knownTurfRooms || []).find((r) => r.id === roomId);
+      if (!target || target.status !== 'waiting') {
+        this.emit({ type: 'turf_err', error: '이미 시작됐거나 사라진 방이야.' });
+        return;
+      }
+      this.leaveTurfRoom();
+      this.turfRole = 'guest';
+      const ch = this.sb.channel('paradise:turf:' + roomId, { config: { broadcast: { self: false }, presence: { key: this.me.id } } });
+      this.turfCh = ch;
+      ch.on('broadcast', { event: 'turf_room_update' }, ({ payload }) => {
+        if (!payload) return;
+        const mine = (payload.players || []).find((p) => p.id === this.me.id);
+        this.emit({ type: 'turf_room_update', ...payload, team: mine ? mine.team : 2, isHost: false });
+      });
+      ch.on('broadcast', { event: 'turf_start' }, ({ payload }) => {
+        if (!payload) return;
+        const mine = (payload.state && payload.state.players || []).find((p) => p.id === this.me.id);
+        this.emit({ type: 'turf_start', ...payload, team: mine ? mine.team : 2 });
+      });
+      ch.on('broadcast', { event: 'turf_state' }, ({ payload }) => {
+        if (payload && payload.state) this.emit({ type: 'turf_state', roomId, state: payload.state });
+      });
+      ch.on('broadcast', { event: 'turf_end' }, ({ payload }) => {
+        if (payload) this.emit({ type: 'turf_end', ...payload });
+      });
+      ch.subscribe((status) => {
+        if (status === 'SUBSCRIBED') {
+          ch.track({ id: this.me.id, nickname: this.me.nickname, role: 'guest' });
+          ch.send({ type: 'broadcast', event: 'turf_join_req', payload: { player: { id: this.me.id, nickname: this.me.nickname, avatarColor: this.me.avatarColor || this.localAvatarColor() || null, hat: this.me.hat, decor: this.me.decor } } });
+        }
+      });
+    }
+
+    startHostTurf() {
+      if (this.turfRole !== 'host' || !this.turfRoom) return;
+      // 호스트 브라우저에서 간이 20Hz 시뮬레이션 브로드캐스트
+      const COLS = 11, ROWS = 9, OBS = new Set(['2,2','8,2','2,6','8,6','4,2','6,2','4,6','6,6','3,4','7,4']);
+      const PAINTABLE = COLS * ROWS - OBS.size;
+      const isObs = (c, r) => c < 0 || c >= COLS || r < 0 || r >= ROWS || OBS.has(c + ',' + r);
+      const canOcc = (x, y, h) => !isObs(Math.floor(x-h), Math.floor(y-h)) && !isObs(Math.floor(x+h), Math.floor(y-h)) && !isObs(Math.floor(x-h), Math.floor(y+h)) && !isObs(Math.floor(x+h), Math.floor(y+h));
+      const SPAWNS = [null, {c:1,r:1,dir:'right'}, {c:9,r:1,dir:'left'}, {c:5,r:7,dir:'up'}];
+      const AIS = [
+        { id: 'ai_kim', nickname: '김대리 AI', avatarColor: 2, hat: 'hat_cap', decor: 'decor_glasses', isAi: true },
+        { id: 'ai_park', nickname: '박과장 AI', avatarColor: 5, hat: 'hat_headset', decor: 'decor_sunglasses', isAi: true },
+      ];
+      const now = Date.now();
+      const grid = new Uint8Array(COLS * ROWS);
+      const players = [];
+      let aiI = 0;
+      for (let t = 1; t <= 3; t++) {
+        const s = this.turfSlots[t - 1];
+        const sp = SPAWNS[t];
+        const prof = s ? { ...s, isAi: false } : AIS[aiI++ % AIS.length];
+        players.push({ team: t, id: prof.id, nickname: prof.nickname, avatarColor: prof.avatarColor || null, hat: prof.hat || null, decor: prof.decor || null, isAi: !!prof.isAi, x: sp.c + 0.5, y: sp.r + 0.5, dir: sp.dir, moving: false, speedUntil: 0, rollerUntil: 0, aiDir: sp.dir, aiThinkAt: 0 });
+        grid[sp.r * COLS + sp.c] = t;
+      }
+      const matchId = this.turfRoom.id + '-' + now;
+      this.turfRoom = { ...this.turfRoom, status: 'playing' };
+      this.trackLobbyPresence();
+      const m = {
+        roomId: this.turfRoom.id, matchId, phase: 'countdown', playStartAt: now + 2100, timeLeftMs: 30000, lastTickAt: now,
+        grid, players, items: [], nextItemAt: now + 3900, nextItemId: 1, inputs: { 1: null, 2: null, 3: null }, timer: null, ended: false,
+      };
+      this.turfMatch = m;
+      const snap = (ts) => ({
+        matchId: m.matchId, phase: m.phase, countdownMs: m.phase === 'countdown' ? Math.max(0, m.playStartAt - ts) : 0,
+        timeLeftMs: m.timeLeftMs, now: ts, grid: Array.from(m.grid), items: m.items,
+        players: m.players.map((p) => ({ team: p.team, id: p.id, nickname: p.nickname, avatarColor: p.avatarColor, hat: p.hat, decor: p.decor, isAi: p.isAi, x: Number(p.x.toFixed(3)), y: Number(p.y.toFixed(3)), dir: p.dir, moving: p.moving, speedUntil: p.speedUntil, rollerUntil: p.rollerUntil })),
+      });
+      const initSnap = snap(now);
+      if (this.turfCh) this.turfCh.send({ type: 'broadcast', event: 'turf_start', payload: { roomId: m.roomId, matchId, state: initSnap } });
+      this.emit({ type: 'turf_start', roomId: m.roomId, matchId, team: 1, state: initSnap });
+      m.timer = setInterval(() => {
+        const ts = Date.now();
+        const dt = Math.min(0.08, Math.max(0.01, (ts - m.lastTickAt) / 1000));
+        m.lastTickAt = ts;
+        if (m.phase === 'countdown') { if (ts >= m.playStartAt) { m.phase = 'playing'; m.timeLeftMs = 30000; } }
+        else {
+          m.timeLeftMs = Math.max(0, 30000 - (ts - m.playStartAt));
+          if (ts >= m.nextItemAt && m.items.length < 3) {
+            const cands = [];
+            for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) if (!isObs(c, r)) cands.push({ c, r });
+            const pk = cands[Math.floor(Math.random() * cands.length)];
+            const kinds = ['card_bomb', 'americano', 'roller'];
+            if (pk) m.items.push({ id: m.nextItemId++, c: pk.c, r: pk.r, kind: kinds[Math.floor(Math.random() * 3)] });
+            m.nextItemAt = ts + 4200;
+          }
+          for (const p of m.players) {
+            let dir = p.isAi ? p.aiDir : m.inputs[p.team];
+            if (p.isAi && ts >= p.aiThinkAt) {
+              const cc = Math.floor(p.x), rr = Math.floor(p.y);
+              const ds = [{d:'up',dc:0,dr:-1},{d:'down',dc:0,dr:1},{d:'left',dc:-1,dr:0},{d:'right',dc:1,dr:0}].filter((o)=>!isObs(cc+o.dc,rr+o.dr));
+              if (ds.length) p.aiDir = ds[Math.floor(Math.random() * ds.length)].d;
+              p.aiThinkAt = ts + 260;
+              dir = p.aiDir;
+            }
+            if (dir) {
+              p.dir = dir; p.moving = true;
+              const step = 3.7 * (p.speedUntil > ts ? 1.5 : 1) * dt;
+              let nx = p.x + (dir === 'left' ? -step : dir === 'right' ? step : 0);
+              let ny = p.y + (dir === 'up' ? -step : dir === 'down' ? step : 0);
+              if (canOcc(nx, p.y, 0.34)) p.x = nx;
+              if (canOcc(p.x, ny, 0.34)) p.y = ny;
+            } else p.moving = false;
+            const c = Math.floor(p.x), r = Math.floor(p.y);
+            if (!isObs(c, r)) m.grid[r * COLS + c] = p.team;
+            if (p.rollerUntil > ts) {
+              const offs = (p.dir === 'left' || p.dir === 'right') ? [[0,-1],[0,1]] : [[-1,0],[1,0]];
+              for (const [dc, dr] of offs) if (!isObs(c+dc, r+dr)) m.grid[(r+dr)*COLS + (c+dc)] = p.team;
+            }
+            for (let i = m.items.length - 1; i >= 0; i--) {
+              const it = m.items[i];
+              if (Math.hypot(p.x - (it.c + 0.5), p.y - (it.r + 0.5)) < 0.72) {
+                m.items.splice(i, 1);
+                if (it.kind === 'card_bomb') { for (let dr=-1;dr<=1;dr++) for (let dc=-1;dc<=1;dc++) if (!isObs(it.c+dc, it.r+dr)) m.grid[(it.r+dr)*COLS+(it.c+dc)] = p.team; }
+                else if (it.kind === 'americano') p.speedUntil = ts + 4000;
+                else if (it.kind === 'roller') p.rollerUntil = ts + 4000;
+              }
+            }
+          }
+          if (m.timeLeftMs <= 0) {
+            clearInterval(m.timer); m.ended = true; m.phase = 'ended';
+            const cnt = [0,0,0,0]; for (let i = 0; i < m.grid.length; i++) if (m.grid[i] >= 1 && m.grid[i] <= 3) cnt[m.grid[i]]++;
+            const standings = m.players.map((p) => ({ team: p.team, id: p.id, nickname: p.nickname, isAi: !!p.isAi, tiles: cnt[p.team], percent: Math.round((cnt[p.team]/PAINTABLE)*100) }))
+              .sort((a,b) => (b.tiles - a.tiles) || (a.team - b.team))
+              .map((row, idx) => ({ ...row, rank: idx + 1, reward: idx === 0 ? 200 : idx === 1 ? 50 : 0 }));
+            const endSnap = snap(ts);
+            if (this.turfCh) this.turfCh.send({ type: 'broadcast', event: 'turf_end', payload: { roomId: m.roomId, matchId, standings, state: endSnap } });
+            this.emit({ type: 'turf_end', roomId: m.roomId, matchId, standings, state: endSnap });
+            this.leaveTurfRoom();
+            return;
+          }
+        }
+        const s = snap(ts);
+        if (this.turfCh) this.turfCh.send({ type: 'broadcast', event: 'turf_state', payload: { state: s } });
+        this.emit({ type: 'turf_state', roomId: m.roomId, state: s });
+      }, 50);
+    }
+
+    leaveTurfRoom() {
+      if (this.turfMatch && this.turfMatch.timer) clearInterval(this.turfMatch.timer);
+      this.turfMatch = null;
+      this.turfRoom = null;
+      this.turfRole = null;
+      this.turfSlots = [];
+      if (this.turfCh) {
+        this.sb.removeChannel(this.turfCh);
+        this.turfCh = null;
+      }
+      this.trackLobbyPresence();
     }
 
     createVbRoom() {
@@ -584,8 +933,8 @@ window.GameAPI = (function () {
         this.vbMatch = {
           roomId,
           matchId,
-          p1: { id: this.me.id, nickname: this.me.nickname, avatarColor: this.me.avatarColor || null, hat: this.me.hat },
-          p2: { id: guest.id, nickname: guest.nickname, avatarColor: guest.avatarColor || null, hat: guest.hat },
+          p1: { id: this.me.id, nickname: this.me.nickname, avatarColor: this.me.avatarColor || null, hat: this.me.hat, decor: this.me.decor, bubbleColor: this.me.bubbleColor || null, bubbleShape: this.me.bubbleShape || null },
+          p2: { id: guest.id, nickname: guest.nickname, avatarColor: guest.avatarColor || null, hat: guest.hat, decor: guest.decor, bubbleColor: guest.bubbleColor || null, bubbleShape: guest.bubbleShape || null },
           state,
           inp1: { left: false, right: false, jump: false, spike: false },
           inp2: { left: false, right: false, jump: false, spike: false },
@@ -719,7 +1068,7 @@ window.GameAPI = (function () {
         if (status === 'SUBSCRIBED') {
           ch.track({ id: this.me.id, nickname: this.me.nickname, role: this.vbRole });
           if (this.vbRole === 'guest') {
-            ch.send({ type: 'broadcast', event: 'vb_join_req', payload: { player: { id: this.me.id, nickname: this.me.nickname, avatarColor: this.me.avatarColor || this.localAvatarColor() || null, hat: this.me.hat } } });
+            ch.send({ type: 'broadcast', event: 'vb_join_req', payload: { player: { id: this.me.id, nickname: this.me.nickname, avatarColor: this.me.avatarColor || this.localAvatarColor() || null, hat: this.me.hat, decor: this.me.decor, bubbleColor: this.me.bubbleColor || null, bubbleShape: this.me.bubbleShape || null } } });
           }
         }
       });

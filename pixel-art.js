@@ -220,6 +220,50 @@ window.PixelArt = (function () {
     }
   }
 
+  // 뿌린 돈 뭉치 (황금 지폐 + 코랄 리본 + 반짝이). 외곽선은 같은 계열 어두운 색(검정 미사용)
+  function drawScatteredMoneyPile(ctx, x, y, frame, seed) {
+    const bob = ((frame >> 4) + seed) % 2 === 0 ? 0 : -1;
+    y += bob;
+    // 그림자
+    ctx.fillStyle = 'rgba(72, 42, 16, 0.35)';
+    ctx.fillRect(x + 1, y + 15, 22, 3);
+    // 뒤쪽 황금 지폐
+    ctx.fillStyle = '#8a5a10';
+    ctx.fillRect(x + 3, y + 1, 18, 10);
+    ctx.fillStyle = '#f0be38';
+    ctx.fillRect(x + 4, y + 2, 16, 8);
+    // 앞쪽 황금 지폐
+    ctx.fillStyle = '#8a5a10';
+    ctx.fillRect(x + 1, y + 5, 20, 11);
+    ctx.fillStyle = '#ffd95a';
+    ctx.fillRect(x + 2, y + 6, 18, 9);
+    ctx.fillStyle = '#fff5b8';
+    ctx.fillRect(x + 3, y + 7, 16, 1);
+    // 코랄 리본 띠 + 매듭
+    ctx.fillStyle = '#8f2436';
+    ctx.fillRect(x + 9, y + 5, 4, 11);
+    ctx.fillStyle = '#e8586a';
+    ctx.fillRect(x + 10, y + 6, 2, 9);
+    // 리본 윗매듭
+    ctx.fillStyle = '#8f2436';
+    ctx.fillRect(x + 7, y + 2, 8, 4);
+    ctx.fillStyle = '#ff7b8a';
+    ctx.fillRect(x + 8, y + 3, 2, 2);
+    ctx.fillRect(x + 12, y + 3, 2, 2);
+    ctx.fillStyle = '#e8586a';
+    ctx.fillRect(x + 10, y + 3, 2, 2);
+    // 반짝이 (자주 반짝여서 밥 주기 돈과 구분)
+    if (((frame >> 3) + seed) % 3 === 0) {
+      ctx.fillStyle = '#fff6c0';
+      ctx.fillRect(x + 21, y - 2, 1, 5);
+      ctx.fillRect(x + 19, y, 5, 1);
+    } else if (((frame >> 3) + seed) % 3 === 1) {
+      ctx.fillStyle = '#ffd45a';
+      ctx.fillRect(x - 1, y + 2, 1, 3);
+      ctx.fillRect(x - 2, y + 3, 3, 1);
+    }
+  }
+
   function drawBowl(ctx, x, y) {
     // 밥그릇
     ctx.fillStyle = 'rgba(60, 38, 18, 0.35)';
@@ -294,6 +338,11 @@ window.PixelArt = (function () {
   }
 
   function drawBubble(ctx, b, accent) {
+    // 말풍선 꾸미기: 색이나 모양을 착용했으면 그 모습으로. 둘 다 없으면 원래 기본 모습
+    if (b.style && (b.style.color || b.style.shape) && window.SlimeBubble) {
+      SlimeBubble.drawCanvasBubble(ctx, b, b.style, { fill: '#fffdf5', border: '#3b4568', text: accent || '#252f4d' });
+      return;
+    }
     const { x, y, w, h, lines, cx } = b;
     ctx.fillStyle = '#3b4568';
     ctx.fillRect(x - 2, y - 2, w + 4, h + 4);
@@ -472,21 +521,33 @@ window.PixelArt = (function () {
     // 밥그릇 (내 슬라임 앞)
     drawBowl(ctx, 166, 250);
 
-    // 바닥에 싼 돈
+    // 바닥에 싼 돈 + 뿌린 돈
     const drops = Array.isArray(state.drops) ? state.drops : [];
     const hitBoxes = [];
     drops.forEach((d) => {
       const [x, y] = slotPos(Number(d.slot) || 0);
-      drawMoneyPile(ctx, x, y, frame, Number(d.id) || 0);
+      const isScatter = d.kind === 'scatter';
+      if (isScatter) drawScatteredMoneyPile(ctx, x, y, frame, Number(d.id) || 0);
+      else drawMoneyPile(ctx, x, y, frame, Number(d.id) || 0);
       // 금액 라벨
       ctx.font = 'bold 9px monospace';
       const label = '₩' + d.amount;
       const lw = ctx.measureText(label).width;
-      ctx.fillStyle = 'rgba(26, 32, 54, 0.85)';
-      ctx.fillRect(x + 12 - Math.round(lw / 2) - 2, y + 17, lw + 4, 11);
-      ctx.fillStyle = d.ownerId === meId ? '#f7d560' : '#bfe3ff';
-      ctx.fillText(label, x + 12 - Math.round(lw / 2), y + 26);
-      hitBoxes.push({ id: d.id, x: x - 6, y: y - 6, w: 36, h: 36 });
+      const lx = x + 12 - Math.round(lw / 2);
+      if (isScatter) {
+        ctx.fillStyle = '#8a5a10';
+        ctx.fillRect(lx - 3, y + 16, lw + 6, 13);
+        ctx.fillStyle = d.ownerId === meId ? '#4a2335' : '#3a2a12';
+        ctx.fillRect(lx - 2, y + 17, lw + 4, 11);
+        ctx.fillStyle = d.ownerId === meId ? '#ffb3c6' : '#ffe680';
+        ctx.fillText(label, lx, y + 26);
+      } else {
+        ctx.fillStyle = 'rgba(26, 32, 54, 0.85)';
+        ctx.fillRect(lx - 2, y + 17, lw + 4, 11);
+        ctx.fillStyle = d.ownerId === meId ? '#f7d560' : '#bfe3ff';
+        ctx.fillText(label, lx, y + 26);
+      }
+      hitBoxes.push({ id: d.id, kind: isScatter ? 'scatter' : 'feed', ownerId: d.ownerId, x: x - 6, y: y - 6, w: 36, h: 36 });
     });
     canvas._moneyHits = hitBoxes;
 
@@ -512,6 +573,7 @@ window.PixelArt = (function () {
       ctx.fillRect(bx + 4, it.y - 3, size - 8, 3);
       drawSprite(ctx, MA.OFFICE, pal, bx, by, scale, flip);
       if (window.SlimeHats) SlimeHats.drawOnSprite(ctx, SlimeHats.resolveHat(it.p), MA.OFFICE, bx, by, scale, flip);
+      if (window.SlimeDecor) SlimeDecor.drawOnSprite(ctx, SlimeDecor.resolveDecor(it.p), MA.OFFICE, bx, by, scale, flip);
 
       // 닉네임 라벨
       ctx.font = 'bold 11px monospace';
@@ -527,12 +589,12 @@ window.PixelArt = (function () {
       const topY = it.y - 18 * scale - 4;
       const msg = latestChatMap && latestChatMap[it.p.id];
       if (msg) {
-        bubblesLater.push({ x: it.x, y: topY, me: it.me, text: wrapBubbleText(ctx, msg, it.me ? 200 : 120, it.me ? 4 : 4) });
+        bubblesLater.push({ x: it.x, y: topY, me: it.me, text: wrapBubbleText(ctx, msg, it.me ? 200 : 120, it.me ? 4 : 4), style: window.SlimeBubble ? SlimeBubble.resolve(it.p) : null });
       }
     });
     // 내 말풍선 자리를 먼저 잡고, 다른 사람 말풍선은 겹치면 위로 올림
     const ordered = bubblesLater.filter((b) => b.me).concat(bubblesLater.filter((b) => !b.me));
-    const boxes = ordered.map((b) => Object.assign(bubbleBox(ctx, W, b.x, b.y, b.text), { me: b.me }));
+    const boxes = ordered.map((b) => Object.assign(bubbleBox(ctx, W, b.x, b.y, b.text), { me: b.me, style: b.style }));
     avoidBubbleOverlap(boxes);
     boxes.slice().reverse().forEach((b) => drawBubble(ctx, b));
 
@@ -653,7 +715,7 @@ window.PixelArt = (function () {
     }
   }
 
-  function drawAvatarPreview(canvas, pal, hatId) {
+  function drawAvatarPreview(canvas, pal, hatId, decorId) {
     const ctx = canvas.getContext('2d');
     ctx.imageSmoothingEnabled = false;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -661,6 +723,26 @@ window.PixelArt = (function () {
     const x = Math.round((canvas.width - 64) / 2), y = Math.round((canvas.height - 72) / 2) + 8;
     drawSprite(ctx, MA.OFFICE, pal, x, y, 4, false);
     if (hatId && window.SlimeHats) SlimeHats.drawOnSprite(ctx, hatId, MA.OFFICE, x, y, 4, false);
+    if (decorId && window.SlimeDecor) SlimeDecor.drawOnSprite(ctx, decorId, MA.OFFICE, x, y, 4, false);
+  }
+
+  // 채팅 아바타용 미니 픽셀 슬라임 (34x34 캔버스, 모자·장식 포함)
+  function drawMiniSlime(canvas, player) {
+    if (!canvas || !window.MonkeyAvatar) return;
+    const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    const MA = window.MonkeyAvatar;
+    const p = (player && typeof player === 'object') ? player : { id: player };
+    const pal = MA.palette(MA.resolveColorIndex(p));
+    const scale = 2;
+    const x = Math.round((canvas.width - 16 * scale) / 2);
+    const y = Math.round((canvas.height - 18 * scale) / 2) + 1;
+    drawSprite(ctx, MA.OFFICE, pal, x, y, scale, false);
+    const hatId = window.SlimeHats ? SlimeHats.resolveHat(p) : null;
+    if (hatId && window.SlimeHats) SlimeHats.drawOnSprite(ctx, hatId, MA.OFFICE, x, y, scale, false);
+    const decorId = window.SlimeDecor ? SlimeDecor.resolveDecor(p) : null;
+    if (decorId && window.SlimeDecor) SlimeDecor.drawOnSprite(ctx, decorId, MA.OFFICE, x, y, scale, false);
   }
 
   return {
@@ -670,6 +752,7 @@ window.PixelArt = (function () {
     drawOffice,
     drawVolleyball,
     drawAvatarPreview,
+    drawMiniSlime,
     drawFuturesMascot,
   };
 })();

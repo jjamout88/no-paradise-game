@@ -9,6 +9,7 @@
   let currentTab = 'office';
   let currentRankTab = 'cash';
   let animFrame = 0;
+  let excelMode = false;
 
   // Format ISO timestamp in KST (Asia/Seoul)
   function fmtKst(iso) {
@@ -24,6 +25,24 @@
       }).format(new Date(iso)) + ' KST';
     } catch (_) {
       return iso.slice(0, 16);
+    }
+  }
+
+  // Format ISO timestamp as HH:MM in KST
+  function fmtKstTime(iso) {
+    if (!iso) return '';
+    try {
+      const parts = new Intl.DateTimeFormat('ko-KR', {
+        timeZone: 'Asia/Seoul',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+      }).formatToParts(new Date(iso));
+      const hh = (parts.find((p) => p.type === 'hour') || {}).value || '00';
+      const mm = (parts.find((p) => p.type === 'minute') || {}).value || '00';
+      return hh + ':' + mm;
+    } catch (_) {
+      return String(iso).slice(11, 16);
     }
   }
 
@@ -236,13 +255,17 @@
   let officeDrops = [];
   let tamaFeedAnim = null;
   let feedBusy = false;
+  let scatterBusy = false;
   const pickBusy = new Set();
   let officePollTimer = null;
 
 
+  function myHatId() { return window.SlimeHats ? SlimeHats.resolveHat(me || { id: 'me' }) : null; }
+  function myDecorId() { return window.SlimeDecor ? SlimeDecor.resolveDecor(me || { id: 'me' }) : null; }
+
   function officePlayers() {
     const list = onlinePlayers.slice();
-    if (me && !list.some((p) => p.id === me.id)) list.unshift({ id: me.id, nickname: me.nickname, cash: me.cash, avatarColor: me.avatarColor || null, hat: me.hat });
+    if (me && !list.some((p) => p.id === me.id)) list.unshift({ id: me.id, nickname: me.nickname, cash: me.cash, avatarColor: me.avatarColor || null, hat: me.hat, decor: me.decor, bubbleColor: me.bubbleColor || null, bubbleShape: me.bubbleShape || null });
     return list;
   }
 
@@ -290,8 +313,34 @@
     }
   });
 
+  $('btn-scatter').addEventListener('click', async () => {
+    if (scatterBusy || !me) return;
+    scatterBusy = true;
+    $('btn-scatter').disabled = true;
+    try {
+      const res = await GameAPI.scatterMoney();
+      if (res.player) { me = res.player; updateHud(); }
+      setOfficeDrops(res.drops);
+      tamaFeedAnim = { id: me.id, start: animFrame };
+      showToast('바닥에 ₩100을 뿌렸어! 다른 사람이 주울 수 있어.');
+      if (SFX.ok) SFX.ok();
+    } catch (err) {
+      showToast(err.message);
+      if (SFX.no) SFX.no();
+    } finally {
+      scatterBusy = false;
+      $('btn-scatter').disabled = false;
+    }
+  });
+
   async function pickOfficeMoney(id) {
     if (!me || pickBusy.has(id)) return;
+    const drop = officeDrops.find((d) => d.id === id);
+    if (drop && drop.kind === 'scatter' && drop.ownerId === me.id) {
+      showToast('내가 뿌린 돈은 다른 사람만 주울 수 있어.');
+      if (SFX.no) SFX.no();
+      return;
+    }
     pickBusy.add(id);
     try {
       const res = await GameAPI.pickMoney(id);
@@ -317,6 +366,7 @@
       const MA = window.MonkeyAvatar;
       const keys = MA.PALETTE_KEYS;
       const hatId = window.SlimeHats ? SlimeHats.resolveHat(me || { id: 'me' }) : null;
+      const decorId = myDecorId();
       const reel = [];
       for (let i = 0; i < 30; i++) reel.push(keys[Math.floor(Math.random() * keys.length)]);
       reel.push(resultKey);
@@ -337,7 +387,7 @@
         for (let k = -1; k <= 1; k++) {
           const idx = base + k;
           if (idx < 0 || idx >= reel.length) continue;
-          PixelArt.drawAvatarPreview(reelCv, MA.palette(reel[idx]), hatId);
+          PixelArt.drawAvatarPreview(reelCv, MA.palette(reel[idx]), hatId, decorId);
           cx.drawImage(reelCv, 0, Math.round(k * SLOT - off));
         }
         cx.fillStyle = '#f7d560';
@@ -350,7 +400,7 @@
         if (t < 1) requestAnimationFrame(step);
         else {
           cx.clearRect(0, 0, cv.width, cv.height);
-          PixelArt.drawAvatarPreview(cv, MA.palette(resultKey), hatId);
+          PixelArt.drawAvatarPreview(cv, MA.palette(resultKey), hatId, decorId);
           resolve();
         }
       };
@@ -374,8 +424,10 @@
   function renderShop(msg, cls) {
     const MA = window.MonkeyAvatar;
     const key = myAvatarColorKey();
-    PixelArt.drawAvatarPreview($('shop-preview'), MA.palette(key), window.SlimeHats ? SlimeHats.resolveHat(me || { id: 'me' }) : null);
+    PixelArt.drawAvatarPreview($('shop-preview'), MA.palette(key), window.SlimeHats ? SlimeHats.resolveHat(me || { id: 'me' }) : null, myDecorId());
     renderHatOwned();
+    renderDecorOwned();
+    renderBubbleOwned();
     $('shop-color-name').textContent = SHOP_COLOR_NAMES[key] || key;
     $('shop-cash').textContent = '₩' + Number(me ? me.cash : 0).toLocaleString();
     const pal = $('shop-palette');
@@ -508,7 +560,8 @@
   }
   function syncMineAvatar() {
     const mine = onlinePlayers.find((p) => me && p.id === me.id);
-    if (mine && me) { mine.avatarColor = me.avatarColor; mine.hat = me.hat; }
+    if (mine && me) { mine.avatarColor = me.avatarColor; mine.hat = me.hat; mine.decor = me.decor; mine.bubbleColor = me.bubbleColor || null; mine.bubbleShape = me.bubbleShape || null; }
+    restyleChatBubbles();
     if (GameAPI.trackLobbyPresence) GameAPI.trackLobbyPresence();
   }
   function renderHatOwned() {
@@ -594,7 +647,7 @@
           const idx = base + k;
           if (idx < 0 || idx >= reel.length) continue;
           const y = k * SLOT - off;
-          PixelArt.drawAvatarPreview(reelCv, pal, reel[idx]);
+          PixelArt.drawAvatarPreview(reelCv, pal, reel[idx], myDecorId());
           cx.drawImage(reelCv, 0, Math.round(y));
         }
         // 가운데 표시 화살표
@@ -605,7 +658,7 @@
         if (t < 1) requestAnimationFrame(step);
         else {
           cx.clearRect(0, 0, cv.width, cv.height);
-          PixelArt.drawAvatarPreview(cv, pal, resultId);
+          PixelArt.drawAvatarPreview(cv, pal, resultId, myDecorId());
           const h = SlimeHats.get(resultId);
           if (h && (h.rank === 'legend' || h.rank === 'epic')) burstHat(cv, h.rank);
           resolve();
@@ -614,7 +667,7 @@
       requestAnimationFrame(step);
     });
   }
-  function burstHat(cv, rank) {
+  function burstHat(cv, rank, boxId) {
     const cx = cv.getContext('2d');
     const cols = rank === 'legend' ? ['#ffd45a', '#fff6c0', '#ff9ad0', '#8ad8ff', '#ffffff'] : ['#c79bff', '#efe4ff', '#ffffff', '#8ad8ff'];
     const parts = [];
@@ -624,7 +677,7 @@
       const sp = 40 + Math.random() * 70;
       parts.push({ x: cv.width / 2, y: cv.height / 2 + 6, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 20, c: cols[i % cols.length], s: 3 + Math.floor(Math.random() * 3) });
     }
-    const box = $('hat-result');
+    const box = $(boxId || 'hat-result');
     box.classList.add('burst');
     setTimeout(() => box.classList.remove('burst'), 900);
     const t0 = performance.now();
@@ -690,7 +743,7 @@
       cx.clearRect(0, 0, cv.width, cv.height);
       const MA = window.MonkeyAvatar;
       const key = myAvatarColorKey();
-      PixelArt.drawAvatarPreview(cv, MA.palette(key), res.hat);
+      PixelArt.drawAvatarPreview(cv, MA.palette(key), res.hat, myDecorId());
       $('hat-result-name').textContent = h.name;
       $('hat-result-dup').textContent = res.duplicate ? '이미 가지고 있던 모자라 버렸어.' : '새 모자! 바로 썼어.';
       renderShop('모자 뽑기 완료! -₩1,000', 'ok');
@@ -703,8 +756,359 @@
     }
   });
 
+  // ---- 상점: 말풍선 꾸미기 뽑기 (₩1,000, 색 7 + 모양 5) ----
+  function myOwnedBubbles() {
+    const base = ['bubble_white', 'shape_square']; // 기본 말풍선이 흰색 + 네모라 처음부터 가짐
+    let owned = [];
+    if (me && Array.isArray(me.bubblesOwned)) owned = me.bubblesOwned;
+    else {
+      try {
+        const obj = JSON.parse(localStorage.getItem('paradise_avatar_bubbles') || '{}') || {};
+        if (me && obj[me.id] && Array.isArray(obj[me.id].owned)) owned = obj[me.id].owned;
+      } catch (_) {}
+    }
+    const out = owned.slice();
+    base.forEach((id) => { if (!out.includes(id)) out.push(id); });
+    return out;
+  }
+  function myBubbleStyle() {
+    return window.SlimeBubble ? SlimeBubble.resolve(me || { id: 'me' }) : { color: null, shape: null };
+  }
+  function saveLocalBubbles(color, shape, owned) {
+    if (!me) return;
+    try {
+      const obj = JSON.parse(localStorage.getItem('paradise_avatar_bubbles') || '{}') || {};
+      obj[me.id] = { color: color || null, shape: shape || null, owned: owned || [] };
+      localStorage.setItem('paradise_avatar_bubbles', JSON.stringify(obj));
+    } catch (_) {}
+  }
+  function renderBubbleOwned() {
+    if (!window.SlimeBubble) return;
+    const owned = myOwnedBubbles();
+    const cur = myBubbleStyle();
+    [['color', 'bubble-color-owned', '기본 색'], ['shape', 'bubble-shape-owned', '기본 모양']].forEach(([kind, boxId, baseLabel]) => {
+      const box = $(boxId);
+      if (!box) return;
+      box.innerHTML = '';
+      const curId = kind === 'color' ? cur.color : cur.shape;
+      const none = document.createElement('button');
+      none.type = 'button';
+      none.className = 'hat-chip' + (!curId ? ' cur' : '');
+      none.textContent = baseLabel;
+      none.addEventListener('click', () => equipBubble(kind, null));
+      box.appendChild(none);
+      owned.filter((id) => { const d = SlimeBubble.get(id); return d && d.kind === kind; }).forEach((id) => {
+        const d = SlimeBubble.get(id);
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'hat-chip rank-' + d.rank + (curId === id ? ' cur' : '');
+        const c = document.createElement('canvas');
+        c.width = 64; c.height = 36;
+        const st = kind === 'color' ? { color: id, shape: cur.shape } : { color: cur.color, shape: id };
+        SlimeBubble.drawSample(c, st, kind === 'color' ? '가나다' : '안녕');
+        b.appendChild(c);
+        const t = document.createElement('span');
+        t.textContent = d.name;
+        b.appendChild(t);
+        b.addEventListener('click', () => equipBubble(kind, id));
+        box.appendChild(b);
+      });
+    });
+  }
+  async function equipBubble(kind, id) {
+    if (!me) return;
+    SFX.click();
+    try {
+      const res = await GameAPI.equipBubble(kind, id);
+      if (res.player) me = { ...me, ...res.player };
+      if (kind === 'color') me.bubbleColor = id || null; else me.bubbleShape = id || null;
+      const cur = myBubbleStyle();
+      saveLocalBubbles(cur.color, cur.shape, myOwnedBubbles());
+      syncMineAvatar();
+      renderShop('');
+    } catch (e) {
+      renderShop(e.message || '말풍선을 바꾸지 못했어.', 'bad');
+    }
+  }
+  function drawBubbleResult(itemId, rank) {
+    const cv = $('bubble-result-canvas');
+    const d = SlimeBubble.get(itemId);
+    const cur = myBubbleStyle();
+    const st = d && d.kind === 'shape' ? { color: cur.color, shape: itemId } : { color: itemId, shape: cur.shape };
+    SlimeBubble.drawSample(cv, st, '안녕!');
+    if (rank === 'legend' || rank === 'epic') burstHat(cv, rank, 'bubble-result');
+  }
+  // 모자 뽑기처럼 말풍선 견본이 촤라락 지나가다 결과에 멈춤 (진동 없음)
+  function spinBubbleReel(resultId) {
+    return new Promise((resolve) => {
+      const cv = $('bubble-result-canvas');
+      const cx = cv.getContext('2d');
+      cx.imageSmoothingEnabled = false;
+      const ids = SlimeBubble.ITEMS.map((d) => d.id);
+      const reel = [];
+      for (let i = 0; i < 34; i++) reel.push(ids[Math.floor(Math.random() * ids.length)]);
+      reel.push(resultId);
+      const SLOT = cv.height;
+      const reelCv = document.createElement('canvas');
+      reelCv.width = cv.width; reelCv.height = cv.height;
+      const target = (reel.length - 1) * SLOT;
+      const dur = 4200;
+      const t0 = performance.now();
+      let lastTick = -1;
+      const cur = myBubbleStyle();
+      const drawOne = (id) => {
+        const d = SlimeBubble.get(id);
+        const st = d && d.kind === 'shape' ? { color: cur.color, shape: id } : { color: id, shape: cur.shape };
+        SlimeBubble.drawSample(reelCv, st, '안녕!');
+      };
+      const step = (now) => {
+        const t = Math.min(1, (now - t0) / dur);
+        const ease = 1 - Math.pow(1 - t, 4);
+        const pos = target * ease;
+        cx.clearRect(0, 0, cv.width, cv.height);
+        const base = Math.floor(pos / SLOT);
+        const off = pos - base * SLOT;
+        for (let k = -1; k <= 1; k++) {
+          const idx = base + k;
+          if (idx < 0 || idx >= reel.length) continue;
+          drawOne(reel[idx]);
+          cx.drawImage(reelCv, 0, Math.round(k * SLOT - off));
+        }
+        cx.fillStyle = '#f7d560';
+        cx.fillRect(0, Math.round(SLOT / 2) - 4, 8, 8); cx.fillRect(cv.width - 8, Math.round(SLOT / 2) - 4, 8, 8);
+        const tick = Math.floor(pos / SLOT);
+        if (tick !== lastTick) { lastTick = tick; if (window.SFX && SFX.click && t < 0.95) SFX.click(); }
+        if (t < 1) requestAnimationFrame(step);
+        else resolve();
+      };
+      requestAnimationFrame(step);
+    });
+  }
+  let bubbleBusy = false;
+  $('btn-shop-bubble').addEventListener('click', async () => {
+    if (bubbleBusy || !me) return;
+    SFX.click();
+    if (Number(me.cash) < 1000) {
+      renderShop('캐쉬가 부족해. 말풍선 뽑기는 ₩1,000이 필요해.', 'bad');
+      return;
+    }
+    bubbleBusy = true;
+    $('btn-shop-bubble').disabled = true;
+    try {
+      const res = await GameAPI.drawBubble();
+      const before = myBubbleStyle();
+      if (res.player) me = res.player;
+      if (res.duplicate) {
+        me.bubbleColor = (res.player && res.player.bubbleColor !== undefined) ? res.player.bubbleColor : before.color;
+        me.bubbleShape = (res.player && res.player.bubbleShape !== undefined) ? res.player.bubbleShape : before.shape;
+      }
+      const owned = myOwnedBubbles();
+      if (!owned.includes(res.item)) owned.push(res.item);
+      me.bubblesOwned = owned;
+      const cur = myBubbleStyle();
+      saveLocalBubbles(cur.color, cur.shape, owned);
+      syncMineAvatar();
+      updateHud();
+      const d = SlimeBubble.get(res.item);
+      const rank = SlimeBubble.RANKS[d.rank];
+      const box = $('bubble-result');
+      box.classList.remove('hide');
+      box.className = 'hat-result spinning';
+      const rk = $('bubble-result-rank');
+      rk.textContent = '???';
+      $('bubble-result-name').textContent = '돌아가는 중...';
+      $('bubble-result-dup').textContent = '';
+      $('shop-msg').textContent = '';
+      await spinBubbleReel(res.item);
+      box.className = 'hat-result rank-' + d.rank;
+      rk.textContent = rank.label;
+      drawBubbleResult(res.item, d.rank);
+      $('bubble-result-name').textContent = d.name;
+      $('bubble-result-dup').textContent = res.duplicate ? '이미 가지고 있던 말풍선이라 버렸어.' : (d.kind === 'shape' ? '새 모양! 바로 썼어.' : '새 색! 바로 썼어.');
+      renderShop('말풍선 뽑기 완료! -₩1,000', 'ok');
+      if (d.rank === 'legend' || d.rank === 'epic') SFX.score(); else SFX.ok();
+    } catch (e) {
+      renderShop(e.message || '말풍선을 뽑지 못했어.', 'bad');
+    } finally {
+      bubbleBusy = false;
+      $('btn-shop-bubble').disabled = false;
+    }
+  });
+
   // ---- 미니게임: 슬라임 점프 ----
   let jumpReady = false;
+
+  // ---- 상점: 슬라임 장식 뽑기 (₩1,000, 안경·선글라스 12종) ----
+  function myOwnedDecors() {
+    if (me && Array.isArray(me.decorsOwned) && me.decorsOwned.length) return me.decorsOwned;
+    try {
+      const obj = JSON.parse(localStorage.getItem('paradise_avatar_decors') || '{}') || {};
+      return me && obj[me.id] && Array.isArray(obj[me.id].owned) ? obj[me.id].owned : [];
+    } catch (_) { return []; }
+  }
+  function saveLocalDecors(decor, owned) {
+    if (!me) return;
+    try {
+      const obj = JSON.parse(localStorage.getItem('paradise_avatar_decors') || '{}') || {};
+      obj[me.id] = { decor: decor && decor !== 'none' ? decor : null, owned: owned || [] };
+      localStorage.setItem('paradise_avatar_decors', JSON.stringify(obj));
+    } catch (_) {}
+  }
+  function renderDecorOwned() {
+    const box = $('decor-owned');
+    if (!box || !window.SlimeDecor) return;
+    box.innerHTML = '';
+    const owned = myOwnedDecors();
+    const cur = SlimeDecor.resolveDecor(me || { id: 'me' });
+    const none = document.createElement('button');
+    none.type = 'button';
+    none.className = 'hat-chip' + (!cur ? ' cur' : '');
+    none.textContent = '장식 없음';
+    none.addEventListener('click', () => equipDecor(null));
+    box.appendChild(none);
+    if (!owned.length) {
+      const e = document.createElement('span');
+      e.className = 'small-muted';
+      e.textContent = '아직 뽑은 장식이 없어.';
+      box.appendChild(e);
+    }
+    owned.forEach((id) => {
+      const d = SlimeDecor.get(id);
+      if (!d) return;
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'hat-chip rank-' + d.rank + (cur === id ? ' cur' : '');
+      const c = document.createElement('canvas');
+      c.width = 48; c.height = 32;
+      const cx = c.getContext('2d');
+      cx.imageSmoothingEnabled = false;
+      SlimeDecor.drawAlone(cx, id, 24, 16, 3);
+      b.appendChild(c);
+      const t = document.createElement('span');
+      t.textContent = d.name;
+      b.appendChild(t);
+      b.addEventListener('click', () => equipDecor(id));
+      box.appendChild(b);
+    });
+  }
+  async function equipDecor(id) {
+    if (!me) return;
+    SFX.click();
+    try {
+      const res = await GameAPI.equipDecor(id);
+      if (res.player) me = { ...me, ...res.player };
+      me.decor = id || 'none';
+      saveLocalDecors(id, myOwnedDecors());
+      syncMineAvatar();
+      renderShop('');
+    } catch (e) {
+      renderShop(e.message || '장식을 바꾸지 못했어.', 'bad');
+    }
+  }
+
+  // 모자 뽑기처럼 장식이 촤라락 지나가다 결과에 멈춤. 영웅·전설이면 반짝이 폭발 (진동 없음)
+  function spinDecorReel(resultId) {
+    return new Promise((resolve) => {
+      const cv = $('decor-result-canvas');
+      const cx = cv.getContext('2d');
+      cx.imageSmoothingEnabled = false;
+      const MA = window.MonkeyAvatar;
+      const pal = MA.palette(myAvatarColorKey());
+      const hatId = myHatId();
+      const ids = SlimeDecor.DECORS.map((d) => d.id);
+      const reel = [];
+      for (let i = 0; i < 34; i++) reel.push(ids[Math.floor(Math.random() * ids.length)]);
+      reel.push(resultId);
+      const SLOT = cv.height;
+      const reelCv = document.createElement('canvas');
+      reelCv.width = cv.width; reelCv.height = cv.height;
+      const target = (reel.length - 1) * SLOT;
+      const dur = 4200;
+      const t0 = performance.now();
+      let lastTick = -1;
+      const step = (now) => {
+        const t = Math.min(1, (now - t0) / dur);
+        const ease = 1 - Math.pow(1 - t, 4);
+        const pos = target * ease;
+        cx.clearRect(0, 0, cv.width, cv.height);
+        const base = Math.floor(pos / SLOT);
+        const off = pos - base * SLOT;
+        for (let k = -1; k <= 1; k++) {
+          const idx = base + k;
+          if (idx < 0 || idx >= reel.length) continue;
+          PixelArt.drawAvatarPreview(reelCv, pal, hatId, reel[idx]);
+          cx.drawImage(reelCv, 0, Math.round(k * SLOT - off));
+        }
+        cx.fillStyle = '#f7d560';
+        cx.fillRect(0, 44, 8, 8); cx.fillRect(cv.width - 8, 44, 8, 8);
+        const tick = Math.floor(pos / SLOT);
+        if (tick !== lastTick) { lastTick = tick; if (window.SFX && SFX.click && t < 0.95) SFX.click(); }
+        if (t < 1) requestAnimationFrame(step);
+        else {
+          cx.clearRect(0, 0, cv.width, cv.height);
+          PixelArt.drawAvatarPreview(cv, pal, hatId, resultId);
+          const d = SlimeDecor.get(resultId);
+          if (d && (d.rank === 'legend' || d.rank === 'epic')) burstHat(cv, d.rank, 'decor-result');
+          resolve();
+        }
+      };
+      requestAnimationFrame(step);
+    });
+  }
+
+  let decorBusy = false;
+  $('btn-shop-decor').addEventListener('click', async () => {
+    if (decorBusy || !me) return;
+    SFX.click();
+    if (Number(me.cash) < 1000) {
+      renderShop('캐쉬가 부족해. 장식 뽑기는 ₩1,000이 필요해.', 'bad');
+      return;
+    }
+    decorBusy = true;
+    $('btn-shop-decor').disabled = true;
+    try {
+      const res = await GameAPI.drawDecor();
+      const ownedBefore = myOwnedDecors();
+      const decorBefore = me.decor;
+      if (res.player) me = res.player;
+      // 중복 장식은 버리고, 지금 쓰고 있던 장식을 유지
+      if (res.duplicate) me.decor = (res.player && res.player.decor !== undefined) ? res.player.decor : decorBefore;
+      else me.decor = res.decor;
+      const owned = Array.isArray(me.decorsOwned) && me.decorsOwned.length ? me.decorsOwned : (ownedBefore.includes(res.decor) ? ownedBefore : ownedBefore.concat([res.decor]));
+      me.decorsOwned = owned;
+      saveLocalDecors(me.decor, owned);
+      syncMineAvatar();
+      updateHud();
+      const d = SlimeDecor.get(res.decor);
+      const rank = SlimeDecor.RANKS[d.rank];
+      const box = $('decor-result');
+      box.classList.remove('hide');
+      box.className = 'hat-result spinning';
+      const rk = $('decor-result-rank');
+      rk.textContent = '???';
+      $('decor-result-name').textContent = '돌아가는 중...';
+      $('decor-result-dup').textContent = '';
+      $('shop-msg').textContent = '';
+      await spinDecorReel(res.decor);
+      box.className = 'hat-result rank-' + d.rank;
+      rk.textContent = rank.label;
+      const cv = $('decor-result-canvas');
+      const cx = cv.getContext('2d');
+      cx.imageSmoothingEnabled = false;
+      cx.clearRect(0, 0, cv.width, cv.height);
+      PixelArt.drawAvatarPreview(cv, window.MonkeyAvatar.palette(myAvatarColorKey()), myHatId(), res.decor);
+      $('decor-result-name').textContent = d.name;
+      $('decor-result-dup').textContent = res.duplicate ? '이미 가지고 있던 장식이라 버렸어.' : '새 장식! 바로 썼어.';
+      renderShop('장식 뽑기 완료! -₩1,000', 'ok');
+      if (d.rank === 'legend' || d.rank === 'epic') SFX.score(); else SFX.ok();
+    } catch (e) {
+      renderShop(e.message || '장식을 뽑지 못했어.', 'bad');
+    } finally {
+      decorBusy = false;
+      $('btn-shop-decor').disabled = false;
+    }
+  });
+
   function setupJumpGame() {
     if (jumpReady) return;
     jumpReady = true;
@@ -714,7 +1118,8 @@
       onOver: async (r) => {
         $('jump-res-score').textContent = r.meters.toLocaleString() + ' M';
         $('jump-res-best').textContent = r.isNew ? '🎉 새 최고 기록!' : '내 최고 기록: ' + r.best.toLocaleString() + ' M';
-        $('jump-res-detail').textContent = '모은 코인 ' + r.coins + '개 (₩' + (r.coins * 5).toLocaleString() + ')';
+        const earned = typeof r.reward === 'number' ? r.reward : r.coins * 5;
+        $('jump-res-detail').textContent = '모은 코인 ' + r.coins + '개 (₩' + earned.toLocaleString() + ')';
         $('jump-best-badge').textContent = '최고 ' + r.best.toLocaleString() + ' M';
         $('jump-result').classList.remove('hide');
         if (r.isNew) SFX.ok();
@@ -722,11 +1127,11 @@
         cashEl.textContent = '';
         cashEl.classList.add('hide');
         try {
-          const res = await GameAPI.submitJump(r.coins, r.meters);
+          const res = await GameAPI.submitJump(r.coins, r.meters, earned);
           if (res && res.player && typeof res.cashDelta === 'number') {
             me = res.player;
             updateHud();
-            cashEl.textContent = '+₩' + res.cashDelta;
+            cashEl.textContent = '+₩' + res.cashDelta.toLocaleString();
             cashEl.classList.remove('hide');
           } else if (res && res.unavailable) {
             cashEl.textContent = '온라인 보상은 아직 준비 중이야';
@@ -788,19 +1193,20 @@
     stopFuturesLoop();
     stopScoreGames();
     $('games-hub').classList.remove('hide');
-    ['quiz', 'volleyball', 'futures', 'stack', 'newstaff', 'jump'].forEach((g) => $('game-' + g).classList.add('hide'));
+    ['quiz', 'volleyball', 'futures', 'stack', 'newstaff', 'jump', 'turf'].forEach((g) => $('game-' + g).classList.add('hide'));
   }
 
   function openSubGame(name) {
     if (name !== 'futures') settleFuturesOnExit();
     $('games-hub').classList.add('hide');
-    ['quiz', 'volleyball', 'futures', 'stack', 'newstaff', 'jump'].forEach((g) => $('game-' + g).classList.toggle('hide', g !== name));
+    ['quiz', 'volleyball', 'futures', 'stack', 'newstaff', 'jump', 'turf'].forEach((g) => $('game-' + g).classList.toggle('hide', g !== name));
     if (name === 'quiz') initQuizScreen();
     if (name === 'volleyball') initVolleyballScreen();
     if (name === 'futures') initFuturesScreen();
     if (name === 'stack') openStackScreen();
     if (name === 'newstaff') openNewstaffScreen();
     if (name === 'jump') openJumpScreen();
+    if (name === 'turf') openTurfScreen();
   }
 
   document.querySelectorAll('[data-open-game]').forEach((card) => {
@@ -2043,10 +2449,29 @@
   // 캐쉬 보상·랭킹 규칙은 아직 정하지 않아서 캐쉬를 주지 않고, 최고 기록은 이 브라우저에만 저장
   // =====================================================================
   let scoreGamesReady = false;
+
+  let turfReady = false;
+  function openTurfScreen() {
+    if (!window.TurfGame) return;
+    if (!turfReady) {
+      turfReady = true;
+      TurfGame.init({
+        getMe: () => me,
+        onPlayerUpdate: (p) => { if (p) { me = p; updateHud(); } },
+        showToast,
+        openGamesHub,
+        sendWs: (obj) => GameAPI.sendWs(obj),
+        submitTurf: (rank, percent) => GameAPI.submitTurf(rank, percent),
+      });
+    }
+    TurfGame.open();
+  }
+
   function stopScoreGames() {
     if (window.StackGame && StackGame.stop) StackGame.stop();
     if (window.NewStaffGame && NewStaffGame.stop) NewStaffGame.stop();
     if (window.JumpGame && JumpGame.stop) JumpGame.stop();
+    if (window.TurfGame && TurfGame.stop) TurfGame.stop();
   }
   function nickOrGuest() { return me && me.nickname ? me.nickname : 'guest'; }
 
@@ -2057,13 +2482,15 @@
       nick: nickOrGuest,
       onScore: (sc) => { $('stack-best-badge').textContent = '최고 ' + Math.max(StackGame.getBest(), sc) + '층'; },
       onOver: async (score, best, isNew) => {
+        const expectedReward = StackGame.calcReward ? StackGame.calcReward(score) : score * 3;
+        const flavor = score >= 20 ? '와, 서류 탑이 하늘까지!' : score >= 10 ? '꽤 높이 쌓았다!' : '다음엔 더 높이!';
         $('stack-res-score').textContent = score + '층';
         $('stack-res-best').textContent = isNew ? '🎉 새 최고 기록!' : '내 최고 기록: ' + best + '층';
-        $('stack-res-detail').textContent = score >= 20 ? '와, 서류 탑이 하늘까지!' : score >= 10 ? '꽤 높이 쌓았다!' : '다음엔 더 높이!';
+        $('stack-res-detail').textContent = flavor + ' (예상 보상 ₩' + expectedReward.toLocaleString() + ')';
         $('stack-best-badge').textContent = '최고 ' + best + '층';
         $('stack-result').classList.remove('hide');
         if (isNew) SFX.ok();
-        // 캐쉬: 쌓은 층수 × 3
+        // 캐쉬: 1~9층 층당 ₩3, 10층마다 2배
         const cashEl = $('stack-res-cash');
         cashEl.textContent = '';
         cashEl.classList.add('hide');
@@ -2072,7 +2499,7 @@
           if (res && res.player && typeof res.cashDelta === 'number') {
             me = res.player;
             updateHud();
-            cashEl.textContent = '+₩' + res.cashDelta;
+            cashEl.textContent = '+₩' + res.cashDelta.toLocaleString();
             cashEl.classList.remove('hide');
           }
         } catch (err) {
@@ -2323,17 +2750,107 @@
   });
 
   // =====================================================================
-  // REAL-TIME CHAT (Shared Room, Persistent History)
+  // REAL-TIME CHAT (Shared Room, Persistent History) + 카톡 스타일 & 엑셀 모드
   // =====================================================================
   const renderedChatIds = new Set();
+  let lastChatAuthorId = null;
+  let excelRowCount = 0;
+
+  // 어두운 배경(#262e49) 위 고대비 닉네임 색 (시각 가독성 우선)
+  const CHAT_SENDER_COLORS = [
+    '#ffd95a', '#7cf2d4', '#ff9ec4', '#8fd3ff',
+    '#c9a6ff', '#ffb36b', '#a8f078', '#ff8f8f',
+  ];
+
+  function hashAuthorId(id) {
+    if (window.MonkeyAvatar && window.MonkeyAvatar.hashString) {
+      return window.MonkeyAvatar.hashString(String(id || ''));
+    }
+    let h = 0;
+    const s = String(id || '');
+    for (let i = 0; i < s.length; i++) h = ((h * 31) + s.charCodeAt(i)) >>> 0;
+    return h;
+  }
+
+  function senderColorFor(id) {
+    return CHAT_SENDER_COLORS[hashAuthorId(id) % CHAT_SENDER_COLORS.length];
+  }
+
+
+  function resolveChatAuthor(id) {
+    if (me && id === me.id) return me;
+    const on = onlinePlayers.find((p) => p.id === id);
+    if (on) return on;
+    return { id };
+  }
+
+  function drawChatRowAvatar(row) {
+    const cv = row.querySelector('.chat-avatar');
+    if (!cv || !window.PixelArt || !PixelArt.drawMiniSlime) return;
+    PixelArt.drawMiniSlime(cv, resolveChatAuthor(row.dataset.author));
+  }
+
+  function updateExcelFillerRows() {
+    const filler = $('excel-filler-body');
+    if (!filler) return;
+    const wrap = $('excel-grid-wrap');
+    const wrapH = wrap ? wrap.clientHeight : 640;
+    const minTotalRows = Math.max(26, Math.ceil(wrapH / 26) + 2);
+    const need = Math.max(4, minTotalRows - excelRowCount);
+    let html = '';
+    for (let i = 1; i <= need; i++) {
+      const rn = excelRowCount + i;
+      html += '<tr>' +
+        '<td class="xl-rn">' + rn + '</td>' +
+        '<td class="xl-time"></td>' +
+        '<td class="xl-author"></td>' +
+        '<td class="xl-body"></td>' +
+        '<td class="xl-pc-col xl-extra"></td>' +
+        '<td class="xl-pc-col xl-extra"></td>' +
+        '<td class="xl-pc-col xl-extra"></td>' +
+        '<td class="xl-pc-col xl-extra"></td>' +
+        '</tr>';
+    }
+    filler.innerHTML = html;
+  }
+
+  function updateExcelCellRef() {
+    const ref = $('excel-cell-ref');
+    if (ref) ref.textContent = 'C' + (excelRowCount + 1);
+    const cnt = $('excel-status-count');
+    if (cnt) cnt.textContent = '개수: ' + excelRowCount;
+    updateExcelFillerRows();
+  }
+
+  function scrollChatToBottom() {
+    const box = $('chat-messages');
+    if (box) box.scrollTop = box.scrollHeight;
+    const xlWrap = $('excel-grid-wrap');
+    const xlBody = $('excel-chat-body');
+    if (xlWrap && xlBody && xlBody.lastElementChild) {
+      const lastRow = xlBody.lastElementChild;
+      const targetBottom = lastRow.offsetTop + lastRow.offsetHeight;
+      if (targetBottom > xlWrap.clientHeight) {
+        xlWrap.scrollTop = Math.max(0, targetBottom - xlWrap.clientHeight + 28);
+      } else {
+        xlWrap.scrollTop = 0;
+      }
+    }
+  }
 
   async function loadChatHistory() {
     try {
       const data = await GameAPI.getChat();
       const box = $('chat-messages');
       box.innerHTML = '';
+      const xlBody = $('excel-chat-body');
+      if (xlBody) xlBody.innerHTML = '';
       renderedChatIds.clear();
+      lastChatAuthorId = null;
+      excelRowCount = 0;
       (data.messages || []).forEach(appendChatMessage);
+      updateExcelCellRef();
+      scrollChatToBottom();
     } catch (_) {}
   }
 
@@ -2342,20 +2859,120 @@
     renderedChatIds.add(msg.id);
     latestChatByAuthor[msg.authorId] = msg.body;
 
+    const isMine = !!(me && msg.authorId === me.id);
+    const senderChanged = lastChatAuthorId !== null && lastChatAuthorId !== msg.authorId;
+    lastChatAuthorId = msg.authorId;
+    const timeStr = fmtKstTime(msg.createdAt);
+
+    // 1) 기본 카톡 스타일 채팅 행
     const box = $('chat-messages');
     const row = document.createElement('div');
-    row.className = 'chat-row' + (me && msg.authorId === me.id ? ' mine' : '');
-    row.innerHTML = '<div class="chat-meta">' + escapeHtml(msg.authorName) + ' · ' + fmtKst(msg.createdAt) + '</div>' +
-      '<div class="chat-bubble">' + escapeHtml(msg.body) + '</div>';
+    row.className = 'chat-row' + (isMine ? ' mine' : '') + (senderChanged ? ' new-sender' : '');
+    row.dataset.author = msg.authorId;
+    chatBubbleStyleByAuthor[msg.authorId] = { bubbleColor: msg.bubbleColor || null, bubbleShape: msg.bubbleShape || null };
+
+    const senderLabel = isMine ? (msg.authorName + ' (나)') : msg.authorName;
+    const senderStyle = isMine ? '' : (' style="--sender-color:' + senderColorFor(msg.authorId) + '"');
+    row.innerHTML =
+      (isMine ? '' : '<canvas class="chat-avatar" width="34" height="34" aria-hidden="true"></canvas>') +
+      '<div class="chat-content">' +
+        '<div class="chat-sender"' + senderStyle + '>' + escapeHtml(senderLabel) + '</div>' +
+        '<div class="chat-bubble-line">' +
+          '<div class="chat-bubble">' + escapeHtml(msg.body) + '</div>' +
+          '<span class="chat-time">' + escapeHtml(timeStr) + '</span>' +
+        '</div>' +
+      '</div>';
     box.appendChild(row);
-    box.scrollTop = box.scrollHeight;
+    if (!isMine) drawChatRowAvatar(row);
+    styleChatBubble(row);
+
+    // 2) 상사 위장 엑셀 모드 행 (A: 시각, B: 담당자, C: 검토의견)
+    const xlBody = $('excel-chat-body');
+    if (xlBody) {
+      excelRowCount += 1;
+      const tr = document.createElement('tr');
+      tr.dataset.author = msg.authorId;
+      tr.innerHTML =
+        '<td class="xl-rn">' + excelRowCount + '</td>' +
+        '<td class="xl-time">' + escapeHtml(timeStr) + '</td>' +
+        '<td class="xl-author">' + escapeHtml(msg.authorName) + '</td>' +
+        '<td class="xl-body">' + escapeHtml(msg.body) + '</td>' +
+        '<td class="xl-pc-col xl-extra"></td>' +
+        '<td class="xl-pc-col xl-extra"></td>' +
+        '<td class="xl-pc-col xl-extra"></td>' +
+        '<td class="xl-pc-col xl-extra"></td>';
+      xlBody.appendChild(tr);
+      updateExcelCellRef();
+    }
+
+    scrollChatToBottom();
   }
 
-  // 채팅 탭과 사무소 메인 입력칸이 같은 전송 경로를 씀 (한 번에 ₩1)
+  // 채팅 탭 말풍선 & 아바타: 쓴 사람의 최신 말풍선 색·모양 및 모자·장식 반영
+  const chatBubbleStyleByAuthor = {};
+  function styleChatBubble(row) {
+    if (!window.SlimeBubble) return;
+    const id = row.dataset.author;
+    const el = row.querySelector('.chat-bubble');
+    if (!el) return;
+    let src = null;
+    if (me && id === me.id) src = me;
+    else src = onlinePlayers.find((p) => p.id === id) || null;
+    if (!src || (src.bubbleColor === undefined && src.bubbleShape === undefined)) src = Object.assign({ id }, chatBubbleStyleByAuthor[id] || {});
+    SlimeBubble.applyDom(el, SlimeBubble.resolve(src), !!(me && id === me.id));
+  }
+  function restyleChatBubbles() {
+    document.querySelectorAll('#chat-messages .chat-row').forEach((row) => {
+      styleChatBubble(row);
+      if (!row.classList.contains('mine')) drawChatRowAvatar(row);
+    });
+  }
+
+  // 원클릭 상사 위장 엑셀 모드 (보스키) — 직전 탭/미니게임/모달 상태를 유지한 채 최상단 오버레이로 표시
+  function enterExcelMode() {
+    if (excelMode) return;
+    excelMode = true;
+    document.body.classList.add('excel-mode');
+    updateExcelFillerRows();
+    loadChatHistory().then(() => {
+      requestAnimationFrame(() => {
+        updateExcelFillerRows();
+        scrollChatToBottom();
+      });
+    });
+    requestAnimationFrame(() => {
+      updateExcelFillerRows();
+      scrollChatToBottom();
+    });
+  }
+  window.addEventListener('resize', () => {
+    if (excelMode) updateExcelFillerRows();
+  });
+
+  function exitExcelMode() {
+    if (!excelMode) return;
+    excelMode = false;
+    document.body.classList.remove('excel-mode');
+  }
+
+  if ($('btn-excel-mode')) {
+    $('btn-excel-mode').addEventListener('click', () => {
+      if (excelMode) exitExcelMode();
+      else enterExcelMode();
+    });
+  }
+  if ($('btn-excel-exit')) {
+    $('btn-excel-exit').addEventListener('click', () => {
+      SFX.click();
+      exitExcelMode();
+    });
+  }
+
+  // 채팅 탭, 엑셀 수식줄, 사무소 메인 입력칸이 같은 전송 경로를 씀 (한 번에 ₩1)
   function sendChatFrom(input) {
     const body = input.value.trim();
     if (!body) return;
-    SFX.click();
+    if (!excelMode) SFX.click();
     if (!GameAPI.sendWs({ type: 'chat_send', body })) {
       GameAPI.req('/api/chat', { method: 'POST', body: JSON.stringify({ body }) }).then((res) => {
         input.value = '';
@@ -2369,6 +2986,12 @@
     e.preventDefault();
     sendChatFrom($('input-chat'));
   });
+  if ($('form-excel-fx')) {
+    $('form-excel-fx').addEventListener('submit', (e) => {
+      e.preventDefault();
+      sendChatFrom($('input-excel-fx'));
+    });
+  }
   $('form-office-chat').addEventListener('submit', (e) => {
     e.preventDefault();
     sendChatFrom($('input-office-chat'));
@@ -2384,6 +3007,7 @@
       renderVbRooms(msg.rooms || []);
     } else if (msg.type === 'online_players') {
       onlinePlayers = msg.players || [];
+      restyleChatBubbles();
       if (me) {
         const updated = onlinePlayers.find((p) => p.id === me.id);
         if (updated) me.cash = updated.cash;
@@ -2393,6 +3017,9 @@
       setOfficeDrops(msg.drops);
       if (msg.event === 'feed' && me && msg.ownerId && msg.ownerId !== me.id) {
         tamaFeedAnim = { id: msg.ownerId, start: animFrame };
+      } else if (msg.event === 'scatter' && me && msg.ownerId && msg.ownerId !== me.id) {
+        tamaFeedAnim = { id: msg.ownerId, start: animFrame };
+        showToast((msg.ownerName || '누군가') + ' 님이 바닥에 ₩100을 뿌렸어!');
       } else if (msg.event === 'pick' && me && msg.pickerId !== me.id) {
         if (msg.pickerName) showToast(msg.pickerName + ' 님이 바닥 돈을 주워 갔어');
       }
@@ -2473,6 +3100,8 @@
 
       GameAPI.getMe().then((r) => { me = r.player; updateHud(); }).catch(() => {});
       if (iWon) SFX.ok(); else SFX.no();
+    } else if (msg.type && msg.type.startsWith('turf_')) {
+      if (window.TurfGame) TurfGame.handleWsMessage(msg);
     }
   });
 

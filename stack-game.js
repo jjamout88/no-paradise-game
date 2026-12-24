@@ -1,10 +1,31 @@
-// 끝없이 쌓기 — 좌우로 움직이는 블록을 타이밍 맞춰 떨어뜨려 쌓는 게임 (캐쉬 연동 없음, 최고 기록은 브라우저에만 저장)
+// 끝없이 쌓기 — 좌우로 움직이는 블록을 타이밍 맞춰 떨어뜨려 쌓는 게임 (1~9층 ₩3, 10층마다 2배)
 window.StackGame = (function () {
   const W = 360, H = 480;
   const BH = 22;            // 블록 높이
   const BASE_W = 150;       // 바닥 블록 폭
   const PERFECT_PX = 4;     // 이 안이면 퍼펙트
   const BEST_KEY = 'npwwr_best_stack';
+  const MAX_REWARD = 1000000;
+
+  function floorReward(floor) {
+    const k = Math.floor(Number(floor) || 0);
+    if (k <= 0) return 0;
+    const tier = Math.floor(k / 10);
+    if (tier >= 20) return MAX_REWARD;
+    return Math.min(MAX_REWARD, 3 * (2 ** tier));
+  }
+
+  function calcReward(floors) {
+    const f = Math.max(0, Math.min(1000, Math.floor(Number(floors) || 0)));
+    let total = 0;
+    for (let k = 1; k <= f; k++) {
+      const tier = Math.floor(k / 10);
+      if (tier >= 20) return MAX_REWARD;
+      total += 3 * (2 ** tier);
+      if (total >= MAX_REWARD) return MAX_REWARD;
+    }
+    return total;
+  }
 
   let cv = null, ctx = null, raf = 0, last = 0, running = false, hooks = {};
   const G = {};
@@ -102,6 +123,9 @@ window.StackGame = (function () {
     G.stack.push({ x: nx, w: nw, c: m.c, sq: 1 });
     G.score = G.stack.length - 1;
     G.bounce = 1;
+    if (G.score > 0 && G.score % 10 === 0) {
+      floatText('보상 2배! ₩' + floorReward(G.score).toLocaleString() + '/층', W / 2, y - (perfect ? 42 : 16), '#9ccf5a', false);
+    }
     // 카메라: 탑이 화면 중간보다 올라가면 따라 내려감
     const topIdx = G.stack.length;
     const want = Math.max(0, (topIdx + 1) * BH - (H - 70 - H * 0.45));
@@ -249,6 +273,12 @@ window.StackGame = (function () {
     ctx.fillStyle = '#fff8e6';
     ctx.textAlign = 'left';
     ctx.fillText('최고 ' + Math.max(getBest(), G.score) + '층', 10, 24);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#f7d560';
+    ctx.fillText('₩' + calcReward(G.score).toLocaleString(), W - 10, 24);
+    ctx.font = 'bold 12px DungGeunMo, monospace';
+    ctx.fillStyle = '#fff8e6';
+    ctx.fillText('다음 층 +₩' + floorReward(G.score + 1).toLocaleString(), W - 10, 42);
 
     if (G.flash > 0) {
       ctx.fillStyle = G.flashCol;
@@ -258,15 +288,18 @@ window.StackGame = (function () {
     }
     if (G.state === 'ready') {
       ctx.fillStyle = 'rgba(27,32,52,0.55)';
-      ctx.fillRect(30, H / 2 - 60, W - 60, 110);
-      ctx.strokeStyle = '#f7d560'; ctx.lineWidth = 3; ctx.strokeRect(30, H / 2 - 60, W - 60, 110);
+      ctx.fillRect(24, H / 2 - 68, W - 48, 134);
+      ctx.strokeStyle = '#f7d560'; ctx.lineWidth = 3; ctx.strokeRect(24, H / 2 - 68, W - 48, 134);
       ctx.textAlign = 'center';
       ctx.font = 'bold 26px DungGeunMo, monospace';
-      ctx.fillStyle = '#f7d560'; ctx.fillText('끝없이 쌓기', W / 2, H / 2 - 22);
+      ctx.fillStyle = '#f7d560'; ctx.fillText('끝없이 쌓기', W / 2, H / 2 - 28);
       ctx.font = 'bold 15px DungGeunMo, monospace';
       ctx.fillStyle = '#fff8e6';
-      ctx.fillText('화면을 탭하면 블록이 떨어져!', W / 2, H / 2 + 8);
-      ctx.fillText('삐져나온 부분은 잘려나가', W / 2, H / 2 + 30);
+      ctx.fillText('화면을 탭하면 블록이 떨어져!', W / 2, H / 2 + 2);
+      ctx.fillText('삐져나온 부분은 잘려나가', W / 2, H / 2 + 24);
+      ctx.font = 'bold 13px DungGeunMo, monospace';
+      ctx.fillStyle = '#f7d560';
+      ctx.fillText('1~9층 ₩3 · 10층마다 보상 2배!', W / 2, H / 2 + 48);
     }
     ctx.restore();
   }
@@ -315,6 +348,8 @@ window.StackGame = (function () {
     stop() { running = false; cancelAnimationFrame(raf); },
     retry() { this.start(); },
     getBest,
-    debug() { return { state: G.state, score: G.score, speed: G.mover ? G.mover.speed : null, widths: G.stack.map((b) => b.w), texts: G.texts.map((t) => t.txt), plannedSpeed: moveSpeed(G.stack.length), mover: G.mover && { x: G.mover.x, w: G.mover.w }, top: { x: topBlock().x, w: topBlock().w }, combo: G.combo }; },
+    floorReward,
+    calcReward,
+    debug() { return { state: G.state, score: G.score, reward: calcReward(G.score), nextFloorReward: floorReward(G.score + 1), speed: G.mover ? G.mover.speed : null, widths: G.stack.map((b) => b.w), texts: G.texts.map((t) => t.txt), plannedSpeed: moveSpeed(G.stack.length), mover: G.mover && { x: G.mover.x, w: G.mover.w }, top: { x: topBlock().x, w: topBlock().w }, combo: G.combo }; },
   };
 })();

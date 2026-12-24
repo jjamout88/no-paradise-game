@@ -61,6 +61,7 @@
         </div>
         <div class="hud-right">
           <span id="hud-cash" class="hud-cash">₩1,000</span>
+          <button id="btn-excel-mode" class="hud-excel-btn" type="button" title="상사 위장 엑셀 모드">XLS</button>
           <button id="btn-my-code" class="hud-icon-btn" type="button" title="내 로그인코드">🔑</button>
           <button id="btn-mute" class="hud-icon-btn" type="button" title="효과음 켜기/끄기">🔊</button>
         </div>
@@ -76,6 +77,7 @@
 
           <div class="tama-actions">
             <button id="btn-feed" class="px-btn btn-warn tama-feed" type="button">🍚 밥 주기 <span class="tama-cost">₩10</span></button>
+            <button id="btn-scatter" class="px-btn btn-accent tama-scatter" type="button">💸 돈 뿌리기 <span class="tama-cost">₩100</span></button>
           </div>
 
           <form id="form-office-chat" class="row gap6 office-chat-form">
@@ -136,7 +138,7 @@
                 <span class="gc-title">4. 끝없이 쌓기</span>
                 <span class="gc-tag tag-teal">혼자서 · 점수</span>
               </div>
-              <p class="gc-desc">좌우로 움직이는 서류 상자를 타이밍 맞춰 떨어뜨려 쌓아! 삐져나온 부분은 잘리고, 빗나가면 끝. 쌓은 층수가 점수.</p>
+              <p class="gc-desc">좌우로 움직이는 서류 상자를 타이밍 맞춰 떨어뜨려 쌓아! 1~9층 층당 ₩3, 10층마다 보상 2배(10층 ₩6·20층 ₩12…), 기록은 쌓은 층수.</p>
               <button class="px-btn btn-primary full" type="button">쌓기 시작</button>
             </div>
 
@@ -145,8 +147,17 @@
                 <span class="gc-title">5. 슬라임 점프</span>
                 <span class="gc-tag tag-teal">혼자서 · 코인</span>
               </div>
-              <p class="gc-desc">오른쪽으로 자동으로 달리는 슬라임을 탭해서 점프! 가시와 구덩이를 피하고 코인을 모아. 코인 1개 = ₩5, 기록은 달린 거리(M).</p>
+              <p class="gc-desc">오른쪽으로 자동으로 달리는 슬라임을 탭해서 점프! 가시와 구덩이를 피하고 코인을 모아. 코인 1개 ₩5(200m부터 ₩10·300m부터 ₩20·100m마다 +₩10), 기록은 달린 거리(M).</p>
               <button class="px-btn btn-primary full" type="button">점프 시작</button>
+            </div>
+
+            <div class="game-card" data-open-game="turf">
+              <div class="gc-head">
+                <span class="gc-title">6. 사무실 땅따먹기 (3인 경쟁)</span>
+                <span class="gc-tag tag-red">30초 · 실시간/AI</span>
+              </div>
+              <p class="gc-desc">30초 동안 사무실 바닥을 밟아 내 색으로 칠해! 법카 폭탄(3×3)·아아(속도UP)·롤러(3칸)로 역전 가능. 1등 ₩200 · 2등 ₩50 · 3등 ₩0 (빈 자리 AI 채우기 지원)</p>
+              <button class="px-btn btn-warn full" type="button">땅따먹기 입장</button>
             </div>
 
           </div>
@@ -365,7 +376,7 @@
                 <div class="sg-res-best" id="stack-res-best"></div>
                 <div class="sg-res-detail" id="stack-res-detail"></div>
                 <div class="res-cash hide" id="stack-res-cash"></div>
-                <div class="res-note">쌓은 층수 × ₩3을 받아 (1층 = ₩3). 최고 기록은 랭킹에 올라가.</div>
+                <div class="res-note">1~9층 층당 ₩3, 10층마다 2배 (10층 ₩6 · 20층 ₩12 · 30층 ₩24…). 최고 기록은 랭킹에 올라가.</div>
                 <div class="row gap8 full mt8">
                   <button id="btn-stack-retry" class="px-btn btn-warn flex1" type="button">한 판 더</button>
                   <button class="px-btn btn-sub flex1 btn-back-hub" type="button">미니게임 목록</button>
@@ -413,11 +424,125 @@
                 <div class="sg-res-best" id="jump-res-best"></div>
                 <div class="sg-res-detail" id="jump-res-detail"></div>
                 <div class="res-cash hide" id="jump-res-cash"></div>
-                <div class="res-note">모은 코인 1개마다 ₩5를 받아. 최고 거리(M)는 랭킹에 올라가.</div>
+                <div class="res-note">코인 1개 ₩5, 200m부터 ₩10·300m부터 ₩20·100m마다 +₩10을 받아. 최고 거리(M)는 랭킹에 올라가.</div>
                 <div class="row gap8 full mt8">
                   <button id="btn-jump-retry" class="px-btn btn-warn flex1" type="button">한 판 더</button>
                   <button class="px-btn btn-sub flex1 btn-back-hub" type="button">미니게임 목록</button>
                 </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 미니게임 6: 3인 사무실 땅따먹기 -->
+          <div id="game-turf" class="sub-game hide">
+            <div class="sub-head">
+              <button id="btn-turf-back" class="px-btn btn-sm btn-sub" type="button">◀ 나가기</button>
+              <span class="sub-title">사무실 땅따먹기</span>
+              <span id="turf-status-badge" class="sub-badge">대기실</span>
+            </div>
+
+            <!-- 대기실 -->
+            <div id="turf-lobby" class="panel">
+              <div class="turf-quick-box">
+                <div class="turf-rules-summary">
+                  <div class="turf-rule-line">🎨 <strong>30초</strong> 동안 바닥을 밟아 내 색으로 칠하기 (남의 땅 덮어쓰기 OK!)</div>
+                  <div class="turf-rule-line">🏆 <strong>1등 +₩200</strong> · <strong>2등 +₩50</strong> · 3등 ₩0</div>
+                  <div class="turf-rule-line">⚡ 💳법카 폭탄(3×3) · ☕아아(속도+50%) · 🖌롤러(3칸 폭)</div>
+                </div>
+                <button id="btn-turf-quick" class="px-btn btn-warn full mt8" type="button">⚡ 바로 시작 (빈 자리 AI)</button>
+              </div>
+              <div class="vb-mode-divider"><span>또는 친구랑 실시간 3인 방</span></div>
+              <div class="row between mb8">
+                <strong>열린 땅따먹기 방 (최대 3인)</strong>
+                <button id="btn-turf-create" class="px-btn btn-sm btn-primary" type="button">+ 방 만들기</button>
+              </div>
+              <div id="turf-room-list" class="vb-room-list">
+                <div class="empty-msg">열린 땅따먹기 방이 없어.</div>
+              </div>
+            </div>
+
+            <!-- 방 대기 화면 -->
+            <div id="turf-waiting" class="panel center-box hide">
+              <div class="big-wait">👥 땅따먹기 방 대기중</div>
+              <p id="turf-waiting-info" class="small-muted"></p>
+              <div id="turf-waiting-slots" class="turf-slots-wrap"></div>
+              <div class="row gap8 full mt8">
+                <button id="btn-turf-room-start" class="px-btn btn-warn flex1" type="button">⚡ 바로 시작 (빈 자리 AI)</button>
+                <button id="btn-turf-room-leave" class="px-btn btn-sub" type="button">방 나가기</button>
+              </div>
+            </div>
+
+            <!-- 경기 화면 -->
+            <div id="turf-match" class="hide">
+              <!-- 상단 HUD: 3색 점유율 바 + 타이머 + 3명 칩 -->
+              <div class="turf-hud">
+                <div class="turf-top-row">
+                  <div class="turf-gauge-wrap" aria-label="실시간 점유율 게이지">
+                    <div id="turf-bar-p1" class="turf-bar-seg turf-bar-p1" style="width:1%"></div>
+                    <div id="turf-bar-p2" class="turf-bar-seg turf-bar-p2" style="width:1%"></div>
+                    <div id="turf-bar-p3" class="turf-bar-seg turf-bar-p3" style="width:1%"></div>
+                  </div>
+                  <div id="turf-timer-box" class="turf-timer-box">
+                    <img src="assets/turf/ui_clock.png" alt="시계" width="20" height="20" class="turf-px-img">
+                    <span id="turf-timer-val">30s</span>
+                  </div>
+                </div>
+                <div class="turf-chips-row">
+                  <div id="turf-chip-1" class="turf-chip turf-chip-p1">
+                    <span class="turf-chip-crown">👑</span>
+                    <span id="turf-name-1" class="turf-chip-name">1P</span>
+                    <strong id="turf-pct-1" class="turf-chip-pct">0%</strong>
+                  </div>
+                  <div id="turf-chip-2" class="turf-chip turf-chip-p2">
+                    <span class="turf-chip-crown">👑</span>
+                    <span id="turf-name-2" class="turf-chip-name">2P</span>
+                    <strong id="turf-pct-2" class="turf-chip-pct">0%</strong>
+                  </div>
+                  <div id="turf-chip-3" class="turf-chip turf-chip-p3">
+                    <span class="turf-chip-crown">👑</span>
+                    <span id="turf-name-3" class="turf-chip-name">3P</span>
+                    <strong id="turf-pct-3" class="turf-chip-pct">0%</strong>
+                  </div>
+                </div>
+                <div id="turf-buff-bar" class="turf-buff-bar">밟아서 바닥 칠하기! 아이템을 먼저 먹어봐!</div>
+              </div>
+
+              <!-- 중앙 11x9 대칭 사무실 아레나 -->
+              <div class="turf-canvas-wrap">
+                <canvas id="turf-canvas" width="416" height="352"></canvas>
+              </div>
+
+              <!-- 하단 4방향 큰 픽셀 D-pad -->
+              <div class="turf-controls">
+                <div class="turf-dpad-grid" role="group" aria-label="방향키 조작">
+                  <div></div>
+                  <button class="px-btn turf-dpad-btn" data-turf-dir="up" type="button" aria-label="위로 이동">
+                    <img src="assets/turf/ui_dpad_up.png" alt="위" width="28" height="28" class="turf-px-img">
+                  </button>
+                  <div></div>
+                  <button class="px-btn turf-dpad-btn" data-turf-dir="left" type="button" aria-label="왼쪽으로 이동">
+                    <img src="assets/turf/ui_dpad_left.png" alt="왼쪽" width="28" height="28" class="turf-px-img">
+                  </button>
+                  <button class="px-btn turf-dpad-btn" data-turf-dir="down" type="button" aria-label="아래로 이동">
+                    <img src="assets/turf/ui_dpad_down.png" alt="아래" width="28" height="28" class="turf-px-img">
+                  </button>
+                  <button class="px-btn turf-dpad-btn" data-turf-dir="right" type="button" aria-label="오른쪽으로 이동">
+                    <img src="assets/turf/ui_dpad_right.png" alt="오른쪽" width="28" height="28" class="turf-px-img">
+                  </button>
+                </div>
+                <div class="turf-ctrl-hint">꾹 누르면 연속 이동 · 스와이프 / 방향키 / WASD 지원</div>
+              </div>
+            </div>
+
+            <!-- 결과 화면 -->
+            <div id="turf-result" class="panel center-box hide">
+              <div id="turf-res-title" class="res-big">경기 종료!</div>
+              <div id="turf-res-cash" class="res-cash">+₩0</div>
+              <div id="turf-res-note" class="res-note"></div>
+              <div id="turf-res-standings" class="turf-res-standings"></div>
+              <div class="row gap8 full mt8">
+                <button id="btn-turf-retry" class="px-btn btn-warn flex1" type="button">한 판 더 (AI)</button>
+                <button id="btn-turf-lobby-return" class="px-btn btn-primary flex1" type="button">대기실로</button>
               </div>
             </div>
           </div>
@@ -482,12 +607,12 @@
 
         <!-- [탭 5] 실시간 채팅 -->
         <div id="view-chat" class="view hide">
-          <div class="row between mb6">
+          <div class="row between mb6 chat-normal-head">
             <h2 class="sec-title" style="margin:0">💬 사무실 단체 채팅</h2>
-            <span class="small-muted">한 번에 ₩1 · 최근 200개만 남아</span>
+            <span class="small-muted">한 번에 ₩1 · 최근 200개</span>
           </div>
           <div id="chat-messages" class="panel chat-messages"></div>
-          <form id="form-chat" class="row gap6 mt8">
+          <form id="form-chat" class="row gap6 mt8 chat-normal-form">
             <input id="input-chat" class="px-input flex1" type="text" maxlength="300" placeholder="사무실에 한마디... (₩1)" autocomplete="off">
             <button class="px-btn btn-primary" type="submit">전송</button>
           </form>
@@ -558,8 +683,40 @@
           <button class="px-btn btn-accent" type="submit">바꾸기</button>
           <button id="btn-shop-nick-cancel" class="px-btn btn-sub" type="button">취소</button>
         </form>
+        <div class="shop-item mt8">
+          <div class="shop-item-text">
+            <div class="shop-item-name">👓 슬라임 장식 뽑기</div>
+            <div class="small-muted">안경·선글라스 12종 중 랜덤 · 일반 60% 희귀 27% 영웅 10% 전설 3%</div>
+          </div>
+          <button id="btn-shop-decor" class="px-btn btn-warn" type="button">₩1,000</button>
+        </div>
+        <div id="decor-result" class="hat-result hide">
+          <div id="decor-result-rank" class="hat-rank">일반</div>
+          <canvas id="decor-result-canvas" width="128" height="96"></canvas>
+          <div id="decor-result-name" class="hat-name"></div>
+          <div id="decor-result-dup" class="small-muted"></div>
+        </div>
+        <div class="shop-item mt8">
+          <div class="shop-item-text">
+            <div class="shop-item-name">💬 말풍선 꾸미기 뽑기</div>
+            <div class="small-muted">말풍선 색·모양 12종 중 랜덤 · 일반 60% 희귀 27% 영웅 10% 전설 3%</div>
+          </div>
+          <button id="btn-shop-bubble" class="px-btn btn-warn" type="button">₩1,000</button>
+        </div>
+        <div id="bubble-result" class="hat-result hide">
+          <div id="bubble-result-rank" class="hat-rank">일반</div>
+          <canvas id="bubble-result-canvas" width="128" height="72"></canvas>
+          <div id="bubble-result-name" class="hat-name"></div>
+          <div id="bubble-result-dup" class="small-muted"></div>
+        </div>
         <div class="mini-title mt8">내 모자</div>
         <div id="hat-owned" class="hat-owned"></div>
+        <div class="mini-title mt8">내 장식</div>
+        <div id="decor-owned" class="hat-owned"></div>
+        <div class="mini-title mt8">내 말풍선 색</div>
+        <div id="bubble-color-owned" class="hat-owned"></div>
+        <div class="mini-title mt8">내 말풍선 모양</div>
+        <div id="bubble-shape-owned" class="hat-owned"></div>
         <p id="shop-msg" class="shop-msg"></p>
         <button id="btn-shop-close" class="px-btn btn-sub full mt8" type="button">닫기</button>
       </div>
@@ -581,6 +738,76 @@
     <div id="toast" class="toast hide"></div>
   </div>
 
+  <!-- 상사 위장 엑셀 모드 (보스키) — PC 풀스크린 / 모바일 반응형 최상단 오버레이 -->
+  <div id="excel-shell" class="excel-shell" aria-label="엑셀 모드 채팅">
+    <div class="excel-titlebar">
+      <div class="excel-title-left">
+        <span class="excel-logo" aria-hidden="true">X</span>
+        <span class="excel-filename">2026_감사조서_검토의견.xlsx - Excel</span>
+      </div>
+      <button id="btn-excel-exit" class="excel-exit-btn" type="button" title="엑셀 모드 끄기">일반 ×</button>
+    </div>
+    <div class="excel-ribbon" aria-hidden="true">
+      <span>파일</span>
+      <span class="active">홈</span>
+      <span>삽입</span>
+      <span>페이지 레이아웃</span>
+      <span>수식</span>
+      <span>데이터</span>
+      <span>검토</span>
+      <span class="xl-pc-only">보기</span>
+      <span class="xl-pc-only">도움말</span>
+    </div>
+    <form id="form-excel-fx" class="excel-fx-bar">
+      <span id="excel-cell-ref" class="excel-cell-ref">C1</span>
+      <span class="excel-fx-lbl" aria-hidden="true">fx</span>
+      <input id="input-excel-fx" class="excel-fx-input" type="text" maxlength="300" placeholder="검토의견 입력 후 Enter... (₩1)" autocomplete="off" aria-label="엑셀 수식 입력줄 채팅">
+      <button class="excel-fx-submit" type="submit">입력</button>
+    </form>
+    <div id="excel-grid-wrap" class="excel-grid-wrap">
+      <table class="excel-table">
+        <thead>
+          <tr class="xl-col-letters">
+            <th class="xl-corner"></th>
+            <th class="xl-col-a">A</th>
+            <th class="xl-col-b">B</th>
+            <th class="xl-col-c">C</th>
+            <th class="xl-pc-col xl-col-d">D</th>
+            <th class="xl-pc-col xl-col-e">E</th>
+            <th class="xl-pc-col xl-col-f">F</th>
+            <th class="xl-pc-col xl-col-g">G</th>
+          </tr>
+          <tr class="xl-col-titles">
+            <th class="xl-rn-head">#</th>
+            <th>시각</th>
+            <th>담당자</th>
+            <th>검토의견</th>
+            <th class="xl-pc-col">상태</th>
+            <th class="xl-pc-col">확인일</th>
+            <th class="xl-pc-col">담당부서</th>
+            <th class="xl-pc-col">비고</th>
+          </tr>
+        </thead>
+        <tbody id="excel-chat-body"></tbody>
+        <tbody id="excel-filler-body" aria-hidden="true"></tbody>
+      </table>
+    </div>
+    <div class="excel-sheetbar" aria-hidden="true">
+      <span class="excel-sheet-tab active">검토의견</span>
+      <span class="excel-sheet-tab">시산표</span>
+      <span class="excel-sheet-tab">분개장</span>
+      <span class="excel-sheet-tab xl-pc-only">감사요약</span>
+      <span class="excel-sheet-add xl-pc-only">+</span>
+    </div>
+    <div class="excel-statusbar" aria-hidden="true">
+      <span class="excel-status-left">준비</span>
+      <span class="excel-status-right">
+        <span id="excel-status-count" class="xl-pc-only">개수: 0</span>
+        <span>100%</span>
+      </span>
+    </div>
+  </div>
+
   <script src="nq-data.js"></script>
   <script src="kospi-kosdaq.js"></script>
   <script src="sfx.js"></script>
@@ -588,12 +815,15 @@
   <script src="api.js"></script>
   <script src="monkey-avatar.js"></script>
   <script src="slime-hats.js"></script>
+  <script src="slime-decor.js"></script>
+  <script src="slime-bubble.js"></script>
   <script src="pixel-art.js"></script>
   <script src="volleyball-gfx.js"></script>
   <script src="volleyball-cpu.js"></script>
   <script src="stack-game.js"></script>
   <script src="jump-game.js"></script>
   <script src="newstaff-game.js"></script>
+  <script src="turf-game.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

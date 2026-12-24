@@ -186,8 +186,11 @@ canvas {
 
 /* ---- HUD ---- */
 .hud {
+  position: relative;
+  z-index: 60;
   height: 52px;
-  padding: 0 12px;
+  padding: 0 8px;
+  gap: 6px;
   background: #222944;
   border-bottom: 3px solid var(--border-mid);
   display: flex;
@@ -195,31 +198,58 @@ canvas {
   justify-content: space-between;
   flex-shrink: 0;
 }
-.hud-left, .hud-right { display: flex; align-items: center; gap: 6px; }
-.hud-nick { font-size: 15px; font-weight: bold; color: #fffdf5; }
+.hud-left { display: flex; align-items: center; gap: 5px; min-width: 0; flex: 1; }
+.hud-right { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+.hud-nick {
+  font-size: 14px;
+  font-weight: bold;
+  color: #fffdf5;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .hud-badge {
-  font-size: 11px;
-  padding: 2px 6px;
+  font-size: 10px;
+  padding: 2px 5px;
   background: #2d4c4d;
   border: 1px solid var(--accent);
   color: #9bf2da;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 .hud-cash {
-  font-size: 15px;
+  font-size: 13px;
   font-weight: bold;
   color: var(--gold);
   background: #181d31;
-  padding: 4px 8px;
+  padding: 4px 6px;
   border: 2px solid var(--gold-dark);
+  white-space: nowrap;
 }
+.hud-excel-btn {
+  font-family: inherit;
+  height: 28px;
+  padding: 0 7px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  background: #217346;
+  border: 2px solid #144d2e;
+  color: #f3fff8;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.hud-excel-btn:active { background: #185c37; transform: translateY(1px); }
 .hud-icon-btn {
   background: #333e63;
   border: 2px solid #1c233d;
   color: var(--text-main);
-  width: 30px;
-  height: 30px;
+  width: 28px;
+  height: 28px;
   cursor: pointer;
-  font-size: 14px;
+  font-size: 13px;
+  flex-shrink: 0;
 }
 
 /* ---- Main Body & Views ---- */
@@ -520,29 +550,92 @@ canvas {
 .comments-list { display: flex; flex-direction: column; gap: 6px; max-height: 180px; overflow-y: auto; }
 .comment-item { background: #1a2036; border: 1px solid #354169; padding: 6px 8px; font-size: 12px; }
 
-/* ---- Chat ---- */
+/* ---- Chat (카톡 스타일) ---- */
 .chat-messages {
   flex: 1;
   min-height: 280px;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
+  padding: 10px 8px;
 }
-.chat-row { display: flex; flex-direction: column; max-width: 84%; }
-.chat-row.mine { align-self: flex-end; align-items: flex-end; }
-.chat-meta { font-size: 11px; color: var(--text-muted); margin-bottom: 2px; }
-.chat-bubble {
-  padding: 7px 10px;
+.chat-row {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 8px;
+  max-width: 94%;
+  align-self: flex-start;
+}
+.chat-row.new-sender { margin-top: 10px; }
+.chat-row.mine {
+  align-self: flex-end;
+  flex-direction: column;
+  align-items: flex-end;
+  max-width: 88%;
+  gap: 0;
+}
+.chat-avatar {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  background: #1a2138;
+  border: 2px solid #43517d;
+  border-radius: 8px;
+  image-rendering: pixelated;
+  margin-top: 2px;
+}
+.chat-content {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
+.chat-row.mine .chat-content { align-items: flex-end; }
+.chat-sender {
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.25;
+  margin-bottom: 4px;
+  color: var(--sender-color, #ffd95a);
+  text-shadow: 0 1px 0 #15192b;
+  letter-spacing: 0.2px;
+}
+.chat-row.mine .chat-sender {
   font-size: 13px;
-  line-height: 1.4;
+  color: #7cf2d4;
+}
+.chat-bubble-line {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  max-width: 100%;
+}
+.chat-row.mine .chat-bubble-line { flex-direction: row-reverse; }
+.chat-bubble {
+  padding: 8px 11px;
+  font-size: 14px;
+  line-height: 1.42;
   background: #333f66;
   border: 2px solid #4c5d91;
+  border-radius: 2px 10px 10px 10px;
   word-break: break-word;
+  color: #f5eedc;
 }
 .chat-row.mine .chat-bubble {
   background: #2b5c52;
   border-color: var(--accent);
+  border-radius: 10px 2px 10px 10px;
+}
+.chat-time {
+  font-size: 11px;
+  color: #9eb0d1;
+  white-space: nowrap;
+  flex-shrink: 0;
+  line-height: 1.1;
+  padding-bottom: 2px;
+  font-variant-numeric: tabular-nums;
 }
 
 /* ---- Bottom Nav ---- */
@@ -579,7 +672,10 @@ canvas {
 /* ---- Modal & Toast ---- */
 .modal-backdrop {
   position: absolute;
-  inset: 0;
+  top: 52px;
+  right: 0;
+  bottom: 0;
+  left: 0;
   background: rgba(18, 22, 38, 0.8);
   display: flex;
   align-items: center;
@@ -598,7 +694,7 @@ canvas {
   color: var(--gold);
   font-size: 12px;
   padding: 7px 14px;
-  z-index: 60;
+  z-index: 100;
   white-space: nowrap;
 }
 
@@ -726,7 +822,7 @@ canvas {
 .mt8 { margin-top: 8px; }
 .hat-result { margin-top: 10px; padding: 8px; text-align: center; background: #1b2138; border: 3px solid #9aa6c8; display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .hat-result.hide { display: none; }
-#hat-result-canvas { width: 128px; height: 96px; image-rendering: pixelated; }
+#hat-result-canvas, #decor-result-canvas { width: 128px; height: 96px; image-rendering: pixelated; }
 .hat-rank { font-weight: bold; font-size: 16px; padding: 2px 12px; border: 2px solid currentColor; }
 .hat-name { font-weight: bold; font-size: 14px; color: #fffdf5; }
 .rank-normal .hat-rank, .hat-result.rank-normal .hat-rank { color: #c9d3ea; }
@@ -754,14 +850,542 @@ canvas {
 /* ---- 다마고치 사무소 ---- */
 .tama-actions {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: 1fr 1fr;
   gap: 8px;
   margin-bottom: 8px;
   align-items: stretch;
 }
-.tama-feed { font-size: 16px; padding: 12px 6px; }
-.tama-cost { font-size: 12px; color: #3a2a08; margin-left: 4px; }
+.tama-feed, .tama-scatter { font-size: 14px; padding: 11px 6px; white-space: nowrap; }
+.tama-cost { font-size: 11px; color: #3a2a08; margin-left: 3px; }
+.tama-scatter .tama-cost { color: #122e27; }
 .nick-form .px-input { min-width: 0; }
 .office-chat-form { margin-bottom: 8px; }
 .office-chat-form .px-input { min-width: 0; }
 .nav-btn { font-size: 10px; padding: 0 1px; }
+
+/* ---- 말풍선 꾸미기 ---- */
+#bubble-result-canvas { width: 128px; height: 72px; image-rendering: pixelated; }
+.chat-bubble.sb-custom, .chat-row.mine .chat-bubble.sb-custom {
+  background: var(--sb-fill);
+  border-color: var(--sb-border);
+  color: var(--sb-text, inherit);
+}
+.chat-bubble.sb-custom:not([style*="--sb-text"]) { color: inherit; }
+.chat-bubble.sb-round { border-radius: 12px; }
+.chat-bubble.sb-square { border-radius: 0; }
+.chat-bubble.sb-cloud { border-radius: 14px 16px 13px 15px; border-width: 3px; }
+.chat-bubble.sb-star {
+  border-radius: 2px;
+  box-shadow: -5px 0 0 -1px var(--sb-border), 5px 0 0 -1px var(--sb-border), 0 -5px 0 -1px var(--sb-border);
+  margin: 5px 5px 0;
+}
+.chat-bubble.sb-heart { border-radius: 14px 14px 4px 14px; border-width: 3px; }
+.chat-bubble.sb-rainbow, .chat-row.mine .chat-bubble.sb-rainbow {
+  border: 3px solid transparent;
+  background:
+    linear-gradient(var(--sb-fill), var(--sb-fill)) padding-box,
+    linear-gradient(90deg, #e8504a, #f09a3a, #e0c020, #3fae5a, #3a7fd8, #8a5ad0, #e8504a) border-box;
+}
+.bubble-chip-canvas{} #bubble-color-owned canvas, #bubble-shape-owned canvas { width: 64px; height: 36px; image-rendering: pixelated; }
+
+
+/* ---- 상사 위장 엑셀 모드 (보스키) ---- */
+.excel-shell {
+  display: none;
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 9999;
+  flex-direction: column;
+  background: #ffffff;
+  color: #1f2328;
+  font-family: "Malgun Gothic", "Apple SD Gothic Neo", "Segoe UI", sans-serif;
+}
+body.excel-mode .excel-shell {
+  display: flex;
+}
+
+body.excel-mode {
+  background: #ffffff;
+}
+body.excel-mode .toast {
+  position: fixed;
+  bottom: 36px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10000;
+  background: #217346;
+  color: #ffffff;
+  border-color: #144d2e;
+}
+
+.excel-titlebar {
+  height: 36px;
+  padding: 0 10px 0 12px;
+  background: #217346;
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.excel-title-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+.excel-logo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  background: #185c37;
+  border: 1px solid #8fd1ab;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+.excel-filename {
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.excel-exit-btn {
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  background: #185c37;
+  color: #f3fff8;
+  border: 1px solid #6ec293;
+  padding: 4px 10px;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.excel-exit-btn:active { background: #12482b; }
+
+.excel-ribbon {
+  height: 28px;
+  padding: 0 10px;
+  background: #f3f3f3;
+  border-bottom: 1px solid #d4d4d4;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 12px;
+  color: #3c434a;
+  overflow-x: auto;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.excel-ribbon span.active {
+  color: #217346;
+  font-weight: 700;
+  border-bottom: 2px solid #217346;
+  line-height: 26px;
+}
+
+.excel-fx-bar {
+  height: 36px;
+  background: #ffffff;
+  border-bottom: 1px solid #d4d4d4;
+  display: flex;
+  align-items: stretch;
+  flex-shrink: 0;
+}
+.excel-cell-ref {
+  width: 68px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 600;
+  color: #2c343c;
+  background: #ffffff;
+  border-right: 1px solid #d4d4d4;
+  flex-shrink: 0;
+}
+.excel-fx-lbl {
+  width: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: Georgia, serif;
+  font-style: italic;
+  font-size: 13px;
+  font-weight: 700;
+  color: #5b646e;
+  border-right: 1px solid #d4d4d4;
+  flex-shrink: 0;
+}
+.excel-fx-input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  outline: none;
+  padding: 0 10px;
+  font-family: inherit;
+  font-size: 13px;
+  color: #1f2328;
+  background: #ffffff;
+}
+.excel-fx-input::placeholder { color: #8c959f; }
+.excel-fx-submit {
+  font-family: inherit;
+  padding: 0 16px;
+  border: none;
+  border-left: 1px solid #185c37;
+  background: #217346;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.excel-fx-submit:active { background: #185c37; }
+
+.excel-grid-wrap {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  background: #ffffff;
+}
+.excel-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 13px;
+  background: #ffffff;
+}
+.excel-table th,
+.excel-table td {
+  border: 1px solid #d4d4d4;
+  padding: 5px 8px;
+  vertical-align: middle;
+}
+.excel-table thead th {
+  position: sticky;
+  background: #f3f3f3;
+  color: #4f5862;
+  font-weight: 600;
+  text-align: center;
+  z-index: 2;
+}
+.excel-table thead tr.xl-col-letters th {
+  top: 0;
+  height: 22px;
+  font-size: 11px;
+  padding: 2px 4px;
+}
+.excel-table thead tr.xl-col-titles th {
+  top: 22px;
+  height: 26px;
+  font-size: 12px;
+  font-weight: 700;
+  background: #ffffff;
+  color: #1f2328;
+  padding: 3px 8px;
+}
+.xl-corner, .xl-rn-head, .xl-rn { width: 38px; }
+.xl-col-a, .xl-time { width: 72px; }
+.xl-col-b, .xl-author { width: 112px; }
+.xl-col-d { width: 92px; }
+.xl-col-e { width: 104px; }
+.xl-col-f { width: 112px; }
+.xl-col-g { width: 150px; }
+
+.xl-rn {
+  background: #f3f3f3;
+  color: #636c76;
+  text-align: center;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  padding: 4px 2px;
+}
+.xl-time {
+  color: #4f5862;
+  text-align: center;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  background: #ffffff;
+}
+.xl-author {
+  font-size: 13px;
+  font-weight: 700;
+  color: #1f2328;
+  background: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.xl-body {
+  color: #1f2328;
+  background: #ffffff;
+  font-size: 13px;
+  line-height: 1.4;
+  word-break: break-word;
+}
+.xl-extra {
+  color: #4f5862;
+  background: #ffffff;
+  font-size: 12px;
+}
+#excel-filler-body td {
+  height: 26px;
+}
+#excel-filler-body td:not(.xl-rn) {
+  background: #ffffff;
+}
+
+.excel-sheetbar {
+  height: 28px;
+  padding: 0 10px;
+  background: #f3f3f3;
+  border-top: 1px solid #d4d4d4;
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  flex-shrink: 0;
+}
+.excel-sheet-tab {
+  font-size: 12px;
+  color: #555e68;
+  padding: 4px 14px 3px;
+  border: 1px solid transparent;
+  border-top: none;
+  background: transparent;
+  white-space: nowrap;
+}
+.excel-sheet-tab.active {
+  background: #ffffff;
+  color: #217346;
+  font-weight: 700;
+  border-color: #d4d4d4;
+  border-bottom: 2px solid #217346;
+}
+.excel-sheet-add {
+  font-size: 14px;
+  font-weight: 700;
+  color: #555e68;
+  padding: 2px 8px 4px;
+}
+
+.excel-statusbar {
+  height: 22px;
+  padding: 0 12px;
+  background: #f3f3f3;
+  border-top: 1px solid #d4d4d4;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  color: #555e68;
+  flex-shrink: 0;
+}
+.excel-status-right {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+@media (max-width: 639px) {
+  .xl-pc-col,
+  .xl-pc-only {
+    display: none !important;
+  }
+  .excel-ribbon { gap: 10px; font-size: 11px; height: 26px; padding: 0 8px; }
+  .excel-ribbon span.active { line-height: 24px; }
+  .excel-cell-ref { width: 44px; }
+  .excel-fx-lbl { width: 30px; }
+  .excel-fx-submit { padding: 0 12px; }
+  .excel-table th, .excel-table td { padding: 5px 6px; }
+  .xl-corner, .xl-rn-head, .xl-rn { width: 32px; }
+  .xl-col-a, .xl-time { width: 52px; }
+  .xl-col-b, .xl-author { width: 86px; }
+}
+
+
+/* ---- 3P Office Turf War (사무실 땅따먹기) ---- */
+#game-turf { display: flex; flex-direction: column; gap: 6px; }
+.turf-px-img { image-rendering: pixelated; image-rendering: crisp-edges; display: block; pointer-events: none; }
+.turf-quick-box {
+  background: #1d243b;
+  border: 2px solid var(--border-mid);
+  padding: 10px;
+}
+.turf-rules-summary { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--text-main); line-height: 1.4; }
+.turf-rule-line strong { color: var(--gold); }
+.turf-slots-wrap { width: 100%; display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.turf-slot-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  background: #1b2138;
+  border: 2px solid var(--border-mid);
+  font-size: 13px;
+}
+.turf-slot-name { color: var(--text-main); flex: 1; text-align: left; }
+.turf-team-dot { width: 14px; height: 14px; border: 2px solid #2b3556; display: inline-block; flex-shrink: 0; }
+
+#turf-match { display: flex; flex-direction: column; gap: 6px; }
+.turf-hud {
+  background: #1b223a;
+  border: 3px solid var(--border-mid);
+  padding: 6px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.turf-top-row { display: flex; align-items: center; gap: 8px; }
+.turf-gauge-wrap {
+  flex: 1;
+  height: 18px;
+  background: #2e3758;
+  border: 2px solid #15192b;
+  display: flex;
+  overflow: hidden;
+}
+.turf-bar-seg { height: 100%; transition: width 0.12s linear; }
+.turf-bar-p1 { background: #FF4D5A; }
+.turf-bar-p2 { background: #2E6BFF; }
+.turf-bar-p3 { background: #FFC824; }
+
+.turf-timer-box {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: #262e49;
+  border: 2px solid #f7d560;
+  padding: 2px 8px;
+  font-size: 18px;
+  font-weight: bold;
+  color: #f7d560;
+  min-width: 72px;
+  justify-content: center;
+}
+.turf-timer-box.urgent {
+  background: #6b1622;
+  border-color: #FF8590;
+  color: #FFF4F5;
+  animation: turfPulse 0.5s infinite alternate;
+}
+@keyframes turfPulse {
+  from { transform: scale(1); }
+  to { transform: scale(1.06); }
+}
+
+.turf-chips-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+.turf-chip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 4px 6px;
+  border: 2px solid #43517d;
+  background: #242d4a;
+  font-size: 11px;
+  min-width: 0;
+}
+.turf-chip-p1 { border-color: #FF4D5A; }
+.turf-chip-p2 { border-color: #2E6BFF; }
+.turf-chip-p3 { border-color: #FFC824; }
+.turf-chip.is-me { box-shadow: inset 0 0 0 1px #f5eedc; }
+.turf-chip-crown { display: none; font-size: 12px; flex-shrink: 0; }
+.turf-chip.is-leader .turf-chip-crown { display: inline; }
+.turf-chip-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; color: #f5eedc; }
+.turf-chip-pct { font-size: 13px; font-weight: bold; flex-shrink: 0; }
+.turf-chip-p1 .turf-chip-pct { color: #FF8590; }
+.turf-chip-p2 .turf-chip-pct { color: #70A2FF; }
+.turf-chip-p3 .turf-chip-pct { color: #FFE680; }
+
+.turf-buff-bar {
+  text-align: center;
+  font-size: 11px;
+  color: var(--text-muted);
+  background: #151b30;
+  border: 1px solid #354168;
+  padding: 3px 6px;
+}
+.turf-buff-bar.has-buff {
+  color: #ffe680;
+  border-color: #f7d560;
+  background: #2e2940;
+  font-weight: bold;
+}
+
+.turf-canvas-wrap {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  background: #171c30;
+  border: 3px solid var(--border-mid);
+  padding: 2px;
+}
+#turf-canvas {
+  width: 100%;
+  max-width: 364px;
+  height: auto;
+  aspect-ratio: 416 / 352;
+  touch-action: none;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.turf-controls { display: flex; flex-direction: column; align-items: center; gap: 4px; padding-top: 2px; }
+.turf-dpad-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 62px);
+  grid-template-rows: repeat(2, 56px);
+  gap: 6px;
+  align-items: center;
+  justify-items: center;
+}
+.turf-dpad-btn {
+  width: 62px;
+  height: 56px;
+  min-width: 54px;
+  min-height: 54px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  background: #2e3a61;
+  border: 3px solid #6b7fb8;
+  box-shadow: 0 3px 0 #18203a;
+  touch-action: none;
+  user-select: none;
+}
+.turf-dpad-btn.active, .turf-dpad-btn:active {
+  background: #485b94;
+  border-color: #f7d560;
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #18203a;
+}
+.turf-ctrl-hint { font-size: 11px; color: var(--text-muted); text-align: center; }
+
+.turf-res-standings { width: 100%; display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+.turf-res-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  background: #1b223a;
+  border: 2px solid var(--border-mid);
+  font-size: 13px;
+}
+.turf-res-row.is-me { border-color: var(--gold); background: #293252; }
+.turf-trophy-img { image-rendering: pixelated; flex-shrink: 0; }
+.turf-res-name { flex: 1; text-align: left; font-weight: bold; color: var(--text-main); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.turf-res-pct { font-weight: bold; color: #f5eedc; }
+.turf-res-pct small { color: var(--text-muted); font-weight: normal; }
+.turf-res-reward { font-weight: bold; color: #7ef2ba; min-width: 52px; text-align: right; }

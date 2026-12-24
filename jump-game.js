@@ -1,5 +1,5 @@
 // 슬라임 점프 — 오른쪽으로 자동으로 달리는 슬라임이 탭/클릭으로 점프해서 코인을 먹고 장애물·구덩이를 피하는 게임
-// 코인 1개 = ₩5 (서버가 정산), 기록은 달린 거리(M)
+// 코인 1개 보상: 0~199m ₩5, 200m부터 ₩10, 300m부터 ₩20, 100m마다 +₩10 (서버가 정산), 기록은 달린 거리(M)
 window.JumpGame = (function () {
   const W = 360, H = 480;
   const PX_PER_M = 16;          // 16px = 1M
@@ -10,7 +10,11 @@ window.JumpGame = (function () {
   const JUMP_V = -640;         // 최고 높이 약 89px (전 139px), 체공 약 0.56초
   const COYOTE = 0.09, BUFFER = 0.12;
   const BEST_KEY = 'npwwr_best_jump';
-  const COIN_WON = 5;           // 코인 1개 = ₩5
+  // 거리별 코인 1개 보상: 0~199m ₩5, 200~299m ₩10, 300~399m ₩20, 100m마다 +₩10
+  function coinValueAt(m) {
+    const distM = Math.max(0, Math.floor(Number(m) || 0));
+    return distM < 200 ? 5 : (Math.floor(distM / 100) - 1) * 10;
+  }
 
   let cv = null, ctx = null, raf = 0, last = 0, running = false, hooks = {};
   const G = {};
@@ -26,6 +30,7 @@ window.JumpGame = (function () {
     G.state = 'ready';
     G.dist = 0;            // 달린 거리(px)
     G.coins = 0;
+    G.reward = 0;          // 거리별 코인 누적 보상(₩)
     G.speed = speedAt(0);
     G.py = GROUND_Y;       // 발 위치 y
     G.vy = 0;
@@ -131,7 +136,7 @@ window.JumpGame = (function () {
     const best = getBest();
     const isNew = m > best;
     if (isNew) setBest(m);
-    if (hooks.onOver) hooks.onOver({ meters: m, coins: G.coins, best: Math.max(best, m), isNew });
+    if (hooks.onOver) hooks.onOver({ meters: m, coins: G.coins, reward: G.reward, best: Math.max(best, m), isNew });
   }
 
   function update(dt) {
@@ -189,8 +194,10 @@ window.JumpGame = (function () {
       if (c.got) continue;
       if (Math.abs(c.x - cx) < 22 && Math.abs(c.y - cy) < 24) {
         c.got = true;
+        const val = coinValueAt(meters());
         G.coins++;
-        G.texts.push({ x: c.x - G.dist, y: c.y - 12, t: 0.6, txt: '+₩5' });
+        G.reward += val;
+        G.texts.push({ x: c.x - G.dist, y: c.y - 12, t: 0.6, txt: '+₩' + val });
         if (window.SFX && SFX.trade) SFX.trade();
       }
     }
@@ -241,6 +248,7 @@ window.JumpGame = (function () {
       ctx.fillStyle = pal[ch];
       ctx.fillRect(Math.round(x + (gw - 1 - i) * 2), Math.round(y + j * 2), 2, 2); // 오른쪽으로 달리니까 오른쪽을 보게 뒤집음
     }    if (window.SlimeHats) SlimeHats.drawOnSprite(ctx, SlimeHats.resolveHat(p || { id: 'me' }), grid, x, y, 2, true);
+    if (window.SlimeDecor) SlimeDecor.drawOnSprite(ctx, SlimeDecor.resolveDecor(p || { id: 'me' }), grid, x, y, 2, true);
   }
 
   function draw() {
@@ -294,26 +302,29 @@ window.JumpGame = (function () {
     ctx.fillStyle = '#fffdf5';
     ctx.fillText(meters() + ' M', 16, 27);
     ctx.fillStyle = '#1b2138';
-    ctx.fillRect(W - 126, 8, 118, 26);
-    drawCoin(W - 112, 21);
+    ctx.fillRect(W - 154, 8, 146, 26);
+    drawCoin(W - 140, 21);
     ctx.fillStyle = '#f7d560';
-    ctx.fillText(G.coins + '  ₩' + (G.coins * COIN_WON).toLocaleString(), W - 98, 27);
+    ctx.fillText(G.coins + '  ₩' + G.reward.toLocaleString(), W - 126, 27);
 
     if (G.state === 'ready') {
       ctx.fillStyle = 'rgba(18, 22, 38, 0.72)';
-      ctx.fillRect(30, 150, W - 60, 120);
+      ctx.fillRect(24, 144, W - 48, 134);
       ctx.strokeStyle = '#f7d560'; ctx.lineWidth = 3;
-      ctx.strokeRect(30, 150, W - 60, 120);
+      ctx.strokeRect(24, 144, W - 48, 134);
       ctx.textAlign = 'center';
       ctx.font = 'bold 20px monospace';
       ctx.fillStyle = '#f7d560';
-      ctx.fillText('슬라임 점프', W / 2, 184);
-      ctx.font = 'bold 13px monospace';
+      ctx.fillText('슬라임 점프', W / 2, 176);
+      ctx.font = 'bold 12px monospace';
       ctx.fillStyle = '#fffdf5';
-      ctx.fillText('화면을 누르면 점프!', W / 2, 212);
-      ctx.fillText('코인 1개 = ₩5 · 가시와 구덩이 조심', W / 2, 234);
+      ctx.fillText('화면을 누르면 점프! 가시와 구덩이 조심', W / 2, 202);
+      ctx.fillStyle = '#ffe58a';
+      ctx.fillText('코인 ₩5 · 200m ₩10 · 300m ₩20', W / 2, 224);
+      ctx.fillText('100m마다 코인 보상 +₩10!', W / 2, 242);
+      ctx.font = 'bold 13px monospace';
       ctx.fillStyle = '#7ef2d4';
-      ctx.fillText('탭해서 시작', W / 2, 258);
+      ctx.fillText('탭해서 시작', W / 2, 266);
       ctx.textAlign = 'left';
     }
   }
@@ -349,9 +360,10 @@ window.JumpGame = (function () {
     course() { return { coins: COURSE_COINS.map((c) => ({ x: c[0], y: c[1] })), courseLen: COURSE_LEN, allPlats: G.allPlats, allSpikes: G.allSpikes, plats: G.plats.map((p) => ({ x: p.x, w: p.w })), spikes: G.spikes.map((s) => ({ x: s.x, w: s.w })), nextX: G.nextX }; },
     consts: { GRAV, JUMP_V, GROUND_Y, PLAYER_X, PW, PH, PX_PER_M, COYOTE, BUFFER },
     speedAt,
+    coinValueAt,
     debug() {
       return {
-        state: G.state, meters: meters(), coins: G.coins, speed: G.speed, py: G.py, onGround: G.onGround,
+        state: G.state, meters: meters(), coins: G.coins, reward: G.reward, coinValue: coinValueAt(meters()), texts: G.texts.map((t) => t.txt), speed: G.speed, py: G.py, onGround: G.onGround,
         worldX: G.dist + PLAYER_X,
         spikes: G.spikes.map((s) => ({ x: Math.round(s.x - G.dist), w: s.w })),
         plats: G.plats.map((p) => ({ x: Math.round(p.x - G.dist), w: Math.round(p.w) })),

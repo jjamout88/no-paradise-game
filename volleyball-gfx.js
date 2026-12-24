@@ -518,8 +518,10 @@ window.VolleyballGfx = (function () {
 
     drawSprite(ctx, spr1, PAL_P1, state.p1.x, state.p1.y - 2, 2, state.p1.dir < 0);
     if (window.SlimeHats) SlimeHats.drawOnCentered(ctx, SlimeHats.resolveHat(p1Avatar || { id: 'name:' + p1Name }), spr1, state.p1.x, state.p1.y - 2, 2, state.p1.dir < 0);
+    if (window.SlimeDecor) SlimeDecor.drawOnCentered(ctx, SlimeDecor.resolveDecor(p1Avatar || { id: 'name:' + p1Name }), spr1, state.p1.x, state.p1.y - 2, 2, state.p1.dir < 0);
     drawSprite(ctx, spr2, PAL_P2, state.p2.x, state.p2.y - 2, 2, state.p2.dir < 0);
     if (window.SlimeHats) SlimeHats.drawOnCentered(ctx, SlimeHats.resolveHat(p2Avatar || { id: 'name:' + p2Name }), spr2, state.p2.x, state.p2.y - 2, 2, state.p2.dir < 0);
+    if (window.SlimeDecor) SlimeDecor.drawOnCentered(ctx, SlimeDecor.resolveDecor(p2Avatar || { id: 'name:' + p2Name }), spr2, state.p2.x, state.p2.y - 2, 2, state.p2.dir < 0);
 
     // 캐릭터 발밑 닉네임 태그
     drawMiniName(ctx, state.p1.x, FLOOR_Y + 12, p1Name, PAL_P1.F, mySide === 1);

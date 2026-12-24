@@ -1,0 +1,213 @@
+{
+  "basePath": "/assets/turf/",
+  "pixelArt": true,
+  "rules": {
+    "noPureBlackOutlines": true,
+    "highContrastAccessiblePatterns": true
+  },
+  "teams": [
+    {
+      "id": "p1",
+      "name": "1P Coral Red",
+      "colors": {
+        "base": "#FF4D5A",
+        "highlight": "#FF8590",
+        "shadow": "#D12638",
+        "outline": "#6B1622"
+      },
+      "pattern": "diagonal_stripes_and_corner_stamp",
+      "turfTile": "turf_p1.png",
+      "splashFrames": [
+        "fx_splash_p1_1.png",
+        "fx_splash_p1_2.png",
+        "fx_splash_p1_3.png"
+      ]
+    },
+    {
+      "id": "p2",
+      "name": "2P Royal Blue",
+      "colors": {
+        "base": "#2E6BFF",
+        "highlight": "#70A2FF",
+        "shadow": "#1B47C2",
+        "outline": "#122B6B"
+      },
+      "pattern": "woven_grid_and_wave_check",
+      "turfTile": "turf_p2.png",
+      "splashFrames": [
+        "fx_splash_p2_1.png",
+        "fx_splash_p2_2.png",
+        "fx_splash_p2_3.png"
+      ]
+    },
+    {
+      "id": "p3",
+      "name": "3P Gold Yellow",
+      "colors": {
+        "base": "#FFC824",
+        "highlight": "#FFE680",
+        "shadow": "#D99600",
+        "outline": "#6E4800"
+      },
+      "pattern": "diamond_lattice_and_center_dot",
+      "turfTile": "turf_p3.png",
+      "splashFrames": [
+        "fx_splash_p3_1.png",
+        "fx_splash_p3_2.png",
+        "fx_splash_p3_3.png"
+      ]
+    }
+  ],
+  "tiles": {
+    "floor_neutral_1": {
+      "file": "floor_neutral_1.png",
+      "width": 32,
+      "height": 32
+    },
+    "floor_neutral_2": {
+      "file": "floor_neutral_2.png",
+      "width": 32,
+      "height": 32
+    },
+    "turf_p1": {
+      "file": "turf_p1.png",
+      "width": 32,
+      "height": 32
+    },
+    "turf_p2": {
+      "file": "turf_p2.png",
+      "width": 32,
+      "height": 32
+    },
+    "turf_p3": {
+      "file": "turf_p3.png",
+      "width": 32,
+      "height": 32
+    },
+    "obstacle_desk": {
+      "file": "obstacle_desk.png",
+      "width": 32,
+      "height": 32
+    },
+    "obstacle_plant": {
+      "file": "obstacle_plant.png",
+      "width": 32,
+      "height": 32
+    },
+    "obstacle_copier": {
+      "file": "obstacle_copier.png",
+      "width": 32,
+      "height": 32
+    },
+    "wall_outer": {
+      "file": "wall_outer.png",
+      "width": 32,
+      "height": 32
+    }
+  },
+  "items": {
+    "card_bomb": {
+      "name": "Corporate Card Bomb (법카 폭탄)",
+      "width": 24,
+      "height": 24,
+      "frames": [
+        "item_card_bomb_1.png",
+        "item_card_bomb_2.png"
+      ]
+    },
+    "americano": {
+      "name": "Iced Americano (아이스 아메리카노)",
+      "width": 24,
+      "height": 24,
+      "frames": [
+        "item_americano_1.png",
+        "item_americano_2.png"
+      ]
+    },
+    "roller": {
+      "name": "Large Paint Roller (대형 페인트 롤러)",
+      "width": 24,
+      "height": 24,
+      "frames": [
+        "item_roller_1.png",
+        "item_roller_2.png"
+      ]
+    }
+  },
+  "effects": {
+    "splash_p1": {
+      "width": 32,
+      "height": 32,
+      "frames": [
+        "fx_splash_p1_1.png",
+        "fx_splash_p1_2.png",
+        "fx_splash_p1_3.png"
+      ]
+    },
+    "splash_p2": {
+      "width": 32,
+      "height": 32,
+      "frames": [
+        "fx_splash_p2_1.png",
+        "fx_splash_p2_2.png",
+        "fx_splash_p2_3.png"
+      ]
+    },
+    "splash_p3": {
+      "width": 32,
+      "height": 32,
+      "frames": [
+        "fx_splash_p3_1.png",
+        "fx_splash_p3_2.png",
+        "fx_splash_p3_3.png"
+      ]
+    }
+  },
+  "ui": {
+    "crown_1st": {
+      "file": "crown_1st.png",
+      "width": 16,
+      "height": 12
+    },
+    "clock": {
+      "file": "ui_clock.png",
+      "width": 24,
+      "height": 24
+    },
+    "trophy_1": {
+      "file": "ui_trophy_1.png",
+      "width": 24,
+      "height": 24
+    },
+    "trophy_2": {
+      "file": "ui_trophy_2.png",
+      "width": 24,
+      "height": 24
+    },
+    "trophy_3": {
+      "file": "ui_trophy_3.png",
+      "width": 24,
+      "height": 24
+    },
+    "dpad_up": {
+      "file": "ui_dpad_up.png",
+      "width": 24,
+      "height": 24
+    },
+    "dpad_down": {
+      "file": "ui_dpad_down.png",
+      "width": 24,
+      "height": 24
+    },
+    "dpad_left": {
+      "file": "ui_dpad_left.png",
+      "width": 24,
+      "height": 24
+    },
+    "dpad_right": {
+      "file": "ui_dpad_right.png",
+      "width": 24,
+      "height": 24
+    }
+  }
+}
