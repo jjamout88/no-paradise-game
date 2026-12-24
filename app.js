@@ -2902,18 +2902,25 @@
     }
   }
 
+  function clearChatUi() {
+    const box = $('chat-messages');
+    if (box) box.innerHTML = '';
+    const xlBody = $('excel-chat-body');
+    if (xlBody) xlBody.innerHTML = '';
+    renderedChatIds.clear();
+    excelAuthorColorMap.clear();
+    excelUsedColorIdx.clear();
+    lastChatAuthorId = null;
+    excelRowCount = 0;
+    latestChatByAuthor = {};
+    updateExcelCellRef();
+    scrollChatToBottom();
+  }
+
   async function loadChatHistory() {
     try {
       const data = await GameAPI.getChat();
-      const box = $('chat-messages');
-      box.innerHTML = '';
-      const xlBody = $('excel-chat-body');
-      if (xlBody) xlBody.innerHTML = '';
-      renderedChatIds.clear();
-      excelAuthorColorMap.clear();
-      excelUsedColorIdx.clear();
-      lastChatAuthorId = null;
-      excelRowCount = 0;
+      clearChatUi();
       (data.messages || []).forEach(appendChatMessage);
       updateExcelCellRef();
       scrollChatToBottom();
@@ -3041,6 +3048,45 @@
     });
   }
 
+  let clearingChat = false;
+  async function handleClearChat() {
+    if (clearingChat) return;
+    if (!me) {
+      showToast('로그인이 필요해.');
+      return;
+    }
+    if (me.cash < 500) {
+      showToast('캐쉬가 부족해! (₩500 필요)');
+      return;
+    }
+    if (!window.confirm('₩500을 내고 모두의 채팅 기록을 싹 지울까?')) return;
+    clearingChat = true;
+    try {
+      const res = await GameAPI.clearChat();
+      if (res && res.player) {
+        me = res.player;
+        updateHud();
+      }
+      clearChatUi();
+      showToast('₩500으로 채팅 기록을 싹 비웠어!');
+    } catch (err) {
+      showToast((err && err.message) || '채팅 비우기에 실패했어.');
+    } finally {
+      clearingChat = false;
+    }
+  }
+  if ($('btn-chat-clear')) {
+    $('btn-chat-clear').addEventListener('click', () => {
+      SFX.click();
+      handleClearChat();
+    });
+  }
+  if ($('btn-excel-clear')) {
+    $('btn-excel-clear').addEventListener('click', () => {
+      handleClearChat();
+    });
+  }
+
   // 채팅 탭, 엑셀 수식줄, 사무소 메인 입력칸이 같은 전송 경로를 씀 (한 번에 ₩1)
   function sendChatFrom(input) {
     const body = input.value.trim();
@@ -3098,6 +3144,11 @@
       }
     } else if (msg.type === 'chat_message') {
       appendChatMessage(msg.message);
+    } else if (msg.type === 'chat_cleared') {
+      clearChatUi();
+      if (!excelMode && msg.byName && (!me || msg.byId !== me.id)) {
+        showToast(msg.byName + ' 님이 채팅 기록을 비웠어!');
+      }
     } else if (msg.type === 'cash_update' && msg.player) {
       me = msg.player;
       updateHud();

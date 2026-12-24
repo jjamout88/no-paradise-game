@@ -554,6 +554,27 @@ canvas {
 .comment-item { background: #1a2036; border: 1px solid #354169; padding: 6px 8px; font-size: 12px; }
 
 /* ---- Chat (카톡 스타일) ---- */
+.chat-normal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.chat-head-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.chat-clear-btn {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 6px 10px;
+  color: #fffdf5;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
 .chat-messages {
   flex: 1;
   min-height: 280px;
@@ -1023,12 +1044,37 @@ body.excel-mode .toast {
   background: #f6f8fa;
   border-color: #9aa4ae;
 }
+.excel-ribbon-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
 .excel-color-toggle.active,
 .excel-color-toggle[aria-pressed="true"] {
   background: #e6f4ea;
   border-color: #217346;
   color: #217346;
   font-weight: 700;
+}
+.excel-ribbon-btn {
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  padding: 4px 9px;
+  border-radius: 2px;
+  border: 1px solid #c6ccd2;
+  background: #ffffff;
+  color: #3c434a;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.excel-ribbon-btn:hover {
+  background: #fdf2f2;
+  border-color: #d98282;
+  color: #9e2a2b;
 }
 
 .excel-fx-bar {
@@ -1248,6 +1294,8 @@ body.excel-color-on #excel-chat-body tr td.xl-body {
   .excel-ribbon { gap: 6px; font-size: 11px; height: 28px; padding: 0 8px; }
   .excel-ribbon-tabs { gap: 9px; }
   .excel-ribbon-tabs span.active { line-height: 26px; }
+  .excel-ribbon-actions { gap: 4px; }
+  .excel-color-toggle, .excel-ribbon-btn { font-size: 10.5px; padding: 3px 6px; }
   .excel-color-toggle { font-size: 11px; padding: 3px 7px; }
   .excel-cell-ref { width: 44px; }
   .excel-fx-lbl { width: 30px; }

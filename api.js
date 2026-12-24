@@ -78,6 +78,7 @@ window.GameAPI = (function () {
       return this.req('/api/board/' + postId + '/comments', { method: 'POST', body: JSON.stringify({ body }) });
     }
     async getChat() { return this.req('/api/chat'); }
+    async clearChat() { return this.req('/api/chat/clear', { method: 'POST', body: '{}' }); }
     async drawHat() { return this.req('/api/shop/hat', { method: 'POST', body: '{}' }); }
     async equipHat(hat) { return this.req('/api/shop/equip', { method: 'POST', body: JSON.stringify({ hat: hat || null }) }); }
     async drawDecor() { return this.req('/api/shop/decor', { method: 'POST', body: '{}' }); }
@@ -348,6 +349,20 @@ window.GameAPI = (function () {
       return this.rpc('paradise_add_comment', { p_code: this.code, p_post_id: postId, p_body: body });
     }
     async getChat() { return this.rpc('paradise_get_chat'); }
+    async clearChat() {
+      const res = await this.rpc('paradise_clear_chat', { p_code: this.code });
+      if (res && res.player) {
+        this.me = res.player;
+        this.trackLobbyPresence();
+      }
+      const payload = { byId: this.me ? this.me.id : null, byName: this.me ? this.me.nickname : '' };
+      if (this.lobbyCh) {
+        this.lobbyCh.send({ type: 'broadcast', event: 'chat_cleared', payload });
+      } else {
+        this.emit({ type: 'chat_cleared', ...payload });
+      }
+      return res;
+    }
     localHats() {
       try {
         const obj = JSON.parse(localStorage.getItem('paradise_avatar_hats') || '{}') || {};
@@ -612,6 +627,14 @@ window.GameAPI = (function () {
           if (payload && payload.message) {
             this.emit({ type: 'chat_message', message: payload.message });
           }
+        });
+
+        ch.on('broadcast', { event: 'chat_cleared' }, ({ payload }) => {
+          this.emit({
+            type: 'chat_cleared',
+            byId: payload && payload.byId,
+            byName: payload && payload.byName,
+          });
         });
 
         ch.subscribe((status) => {

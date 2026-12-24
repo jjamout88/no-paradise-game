@@ -607,9 +607,12 @@
 
         <!-- [탭 5] 실시간 채팅 -->
         <div id="view-chat" class="view hide">
-          <div class="row between mb6 chat-normal-head">
-            <h2 class="sec-title" style="margin:0">💬 사무실 단체 채팅</h2>
-            <span class="small-muted">한 번에 ₩1 · 최근 200개</span>
+          <div class="chat-normal-head mb6">
+            <div class="chat-head-info">
+              <h2 class="sec-title" style="margin:0">💬 사무실 단체 채팅</h2>
+              <span class="small-muted">한 번에 ₩1 · 최근 200개</span>
+            </div>
+            <button id="btn-chat-clear" class="px-btn btn-danger chat-clear-btn" type="button" title="₩500으로 모두의 채팅 기록 전체 삭제">🧹 채팅 비우기 ₩500</button>
           </div>
           <div id="chat-messages" class="panel chat-messages"></div>
           <form id="form-chat" class="row gap6 mt8 chat-normal-form">
@@ -759,7 +762,10 @@
         <span class="xl-pc-only">보기</span>
         <span class="xl-pc-only">도움말</span>
       </div>
-      <button id="btn-excel-color-toggle" class="excel-color-toggle" type="button" aria-pressed="false" title="담당자별 셀 색 구분 켜기/끄기">조건부 서식: OFF</button>
+      <div class="excel-ribbon-actions">
+        <button id="btn-excel-color-toggle" class="excel-color-toggle" type="button" aria-pressed="false" title="담당자별 셀 색 구분 켜기/끄기">조건부 서식: OFF</button>
+        <button id="btn-excel-clear" class="excel-ribbon-btn" type="button" title="채팅 기록 전체 삭제 (₩500)">시트 지우기</button>
+      </div>
     </div>
     <form id="form-excel-fx" class="excel-fx-bar">
       <span id="excel-cell-ref" class="excel-cell-ref">C1</span>
