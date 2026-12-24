@@ -2776,6 +2776,70 @@
     return CHAT_SENDER_COLORS[hashAuthorId(id) % CHAT_SENDER_COLORS.length];
   }
 
+  // 엑셀 모드 조건부 서식(담당자별 파스텔 셀 채우기, 토글 ON 시에만 적용)
+  const EXCEL_COLOR_STORAGE_KEY = 'np_excel_color_on';
+  const EXCEL_AUTHOR_COLORS = [
+    '#eef6ff', // 연한 파랑
+    '#fef9e7', // 연한 노랑
+    '#ecfdf5', // 연한 민트
+    '#fdf2f8', // 연한 분홍
+    '#f5f3ff', // 연한 보라
+    '#fff7ed', // 연한 주황
+    '#f0fdfa', // 연한 청록
+    '#fef2f2', // 연한 살구
+  ];
+  let excelColorOn = false;
+  try {
+    excelColorOn = localStorage.getItem(EXCEL_COLOR_STORAGE_KEY) === '1';
+  } catch (_) {}
+
+  const excelAuthorColorMap = new Map();
+  const excelUsedColorIdx = new Set();
+
+  function hashExcelAuthorKey(key) {
+    let h = hashAuthorId(key);
+    h ^= h >>> 16;
+    h = Math.imul(h, 0x85ebca6b) >>> 0;
+    h ^= h >>> 13;
+    h = Math.imul(h, 0xc2b2ae35) >>> 0;
+    h ^= h >>> 16;
+    return h >>> 0;
+  }
+
+  function excelAuthorColorFor(msg) {
+    const key = String((msg && (msg.authorName || msg.authorId)) || '');
+    if (excelAuthorColorMap.has(key)) return excelAuthorColorMap.get(key);
+    const n = EXCEL_AUTHOR_COLORS.length;
+    let idx = hashExcelAuthorKey(key) % n;
+    if (excelUsedColorIdx.size < n) {
+      let tries = 0;
+      while (excelUsedColorIdx.has(idx) && tries < n) {
+        idx = (idx + 1) % n;
+        tries += 1;
+      }
+      excelUsedColorIdx.add(idx);
+    }
+    const color = EXCEL_AUTHOR_COLORS[idx];
+    excelAuthorColorMap.set(key, color);
+    return color;
+  }
+
+  function applyExcelColorMode(on) {
+    excelColorOn = !!on;
+    document.body.classList.toggle('excel-color-on', excelColorOn);
+    const shell = $('excel-shell');
+    if (shell) shell.classList.toggle('color-on', excelColorOn);
+    const btn = $('btn-excel-color-toggle');
+    if (btn) {
+      btn.classList.toggle('active', excelColorOn);
+      btn.setAttribute('aria-pressed', excelColorOn ? 'true' : 'false');
+      btn.textContent = excelColorOn ? '조건부 서식: ON' : '조건부 서식: OFF';
+    }
+    try {
+      localStorage.setItem(EXCEL_COLOR_STORAGE_KEY, excelColorOn ? '1' : '0');
+    } catch (_) {}
+  }
+
 
   function resolveChatAuthor(id) {
     if (me && id === me.id) return me;
@@ -2846,6 +2910,8 @@
       const xlBody = $('excel-chat-body');
       if (xlBody) xlBody.innerHTML = '';
       renderedChatIds.clear();
+      excelAuthorColorMap.clear();
+      excelUsedColorIdx.clear();
       lastChatAuthorId = null;
       excelRowCount = 0;
       (data.messages || []).forEach(appendChatMessage);
@@ -2892,6 +2958,7 @@
       excelRowCount += 1;
       const tr = document.createElement('tr');
       tr.dataset.author = msg.authorId;
+      tr.style.setProperty('--xl-row-bg', excelAuthorColorFor(msg));
       tr.innerHTML =
         '<td class="xl-rn">' + excelRowCount + '</td>' +
         '<td class="xl-time">' + escapeHtml(timeStr) + '</td>' +
@@ -2965,6 +3032,12 @@
     $('btn-excel-exit').addEventListener('click', () => {
       SFX.click();
       exitExcelMode();
+    });
+  }
+  if ($('btn-excel-color-toggle')) {
+    applyExcelColorMode(excelColorOn);
+    $('btn-excel-color-toggle').addEventListener('click', () => {
+      applyExcelColorMode(!excelColorOn);
     });
   }
 

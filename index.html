@@ -747,16 +747,19 @@
       </div>
       <button id="btn-excel-exit" class="excel-exit-btn" type="button" title="엑셀 모드 끄기">일반 ×</button>
     </div>
-    <div class="excel-ribbon" aria-hidden="true">
-      <span>파일</span>
-      <span class="active">홈</span>
-      <span>삽입</span>
-      <span>페이지 레이아웃</span>
-      <span>수식</span>
-      <span>데이터</span>
-      <span>검토</span>
-      <span class="xl-pc-only">보기</span>
-      <span class="xl-pc-only">도움말</span>
+    <div class="excel-ribbon">
+      <div class="excel-ribbon-tabs" aria-hidden="true">
+        <span>파일</span>
+        <span class="active">홈</span>
+        <span>삽입</span>
+        <span class="xl-pc-only">페이지 레이아웃</span>
+        <span class="xl-pc-only">수식</span>
+        <span>데이터</span>
+        <span>검토</span>
+        <span class="xl-pc-only">보기</span>
+        <span class="xl-pc-only">도움말</span>
+      </div>
+      <button id="btn-excel-color-toggle" class="excel-color-toggle" type="button" aria-pressed="false" title="담당자별 셀 색 구분 켜기/끄기">조건부 서식: OFF</button>
     </div>
     <form id="form-excel-fx" class="excel-fx-bar">
       <span id="excel-cell-ref" class="excel-cell-ref">C1</span>
